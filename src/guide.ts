@@ -2,7 +2,7 @@ import type { Change } from './patch'
 import type { PresetName } from './presets'
 
 /** The panels, in the order the sound travels, then the LFO that moves them. */
-export const STAGES = { oscillator: 'Osc', filter: 'Filter', amplifier: 'Amp', output: 'Output', lfo: 'LFO' }
+export const STAGES = { oscillator: 'Osc', second: 'Osc 2', filter: 'Filter', amplifier: 'Amp', output: 'Output', lfo: 'LFO' }
 export type Stage = keyof typeof STAGES
 
 /** Sound changes to play one after another, so the difference is easy to hear. */
@@ -28,6 +28,8 @@ export interface Explanation {
 const FILTER_ON = { bypass: { filter: false } } satisfies Change
 const AMP_ON = { bypass: { amplifier: false } } satisfies Change
 const LFO_ON = { bypass: { lfo: false } } satisfies Change
+/** Two saws, ready to compare settings of the second. */
+const TWO = { advanced: true, noise: 0 } satisfies Change
 
 const PRESET_EXPLANATIONS: Record<`preset-${PresetName}`, Explanation> = {
   'preset-Classic': {
@@ -113,6 +115,74 @@ export const EXPLANATIONS = {
     what: 'Nudges the pitch by less than one key. There are 100 cents between one key and the next.',
     listen: 'A small change is hard to notice alone, but it matters when you play along with something else.',
     tryThis: { label: 'Go from flat to sharp', steps: [-50, 0, 50].map((fineTune) => ({ oscillator: { fineTune } })), restore: true },
+  },
+  advanced: {
+    title: 'More to mix',
+    what: 'You now have a second oscillator and some noise. They join the first oscillator on the way into the filter, and the rest of the synth works as before.',
+    listen: 'Both start silent, so turn up Level or Noise to bring them in.',
+    tryThis: {
+      label: 'Hear one oscillator, then two',
+      steps: [0, 0.9].map((level) => ({ ...TWO, second: { waveform: 'sawtooth', octave: 0, fineTune: 12, level } })),
+      stages: ['second', 'second'],
+      hold: 1.6,
+    },
+  },
+  waveform2: {
+    title: 'Second waveform',
+    what: 'The second oscillator can make a different wave from the first, which gives you mixtures that neither could make alone.',
+    listen: 'The same wave twice sounds thick. Two different ones sound like a new instrument.',
+    tryThis: {
+      label: 'Hear all four',
+      steps: (['sine', 'triangle', 'sawtooth', 'square'] as const).map((waveform) => ({ ...TWO, second: { waveform, level: 0.9 } })),
+      restore: true,
+    },
+  },
+  octave2: {
+    title: 'Second octave',
+    what: 'Moves the second oscillator away from the first in whole octaves.',
+    listen: 'An octave down adds weight underneath. An octave up adds sparkle on top.',
+    tryThis: {
+      label: 'Try below, together and above',
+      steps: [-1, 0, 1].map((octave) => ({ ...TWO, second: { octave, level: 0.9 } })),
+      hold: 1.2,
+      restore: true,
+    },
+  },
+  detune: {
+    title: 'Detune',
+    what: 'Sets how far out of tune the second oscillator is. The two waves drift in and out of step, so the sound swells and fades as you hold a note.',
+    listen: 'A few cents shimmer slowly. More than about 30 starts to sound sour.',
+    tryThis: {
+      label: 'Drift further apart',
+      steps: [0, 8, 35].map((fineTune) => ({ ...TWO, second: { waveform: 'sawtooth', octave: 0, fineTune, level: 1 }, oscillator: { waveform: 'sawtooth', octave: 0, fineTune: 0 } })),
+      hold: 1.8,
+      restore: true,
+    },
+  },
+  level: {
+    title: 'Second level',
+    what: 'Sets how loud the second oscillator is. At 100% it’s as strong as the first.',
+    listen: 'It’s often best a little below the first, so it’s felt more than noticed.',
+    tryThis: { label: 'Bring it in slowly', steps: [0, 0.5, 1].map((level) => ({ ...TWO, second: { level } })), restore: true },
+  },
+  noise: {
+    title: 'Noise',
+    what: 'Noise is a random wave, so it holds every frequency at once and has no pitch. This sets how much of the sound is noise, and at 100% nothing else is left.',
+    listen: 'A little adds breath or grit. A lot, through the filter, turns into wind, waves or drums.',
+    tryThis: {
+      label: 'Make some wind',
+      steps: [
+        {
+          advanced: true,
+          noise: 1,
+          filter: { type: 'bandpass', cutoff: 700, resonance: 14 },
+          envelope: { attack: 0.8, decay: 0.5, sustain: 1, release: 1.5 },
+          lfo: { target: 'filter', rate: 0.3, depth: 0.35 },
+          bypass: { filter: false, amplifier: false, lfo: false },
+        },
+      ],
+      hold: 4,
+    },
   },
   filterType: {
     title: 'Filter type',

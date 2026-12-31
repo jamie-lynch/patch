@@ -18,6 +18,8 @@ export interface Readings {
   live?: {
     /** The LFO's position: its value from -1 to 1, and whether that's going up. */
     lfo: { value: number; rising: boolean }
+    /** Seconds since the latest note began. */
+    elapsed: number
     /** The latest note's envelope, until it has faded out. */
     envelope: EnvelopeProgress | undefined
     /** The sound itself, as sent to the speakers. */
@@ -127,7 +129,7 @@ export class SynthEngine {
     lfo.getFloatTimeDomainData(this.#lfoSamples)
     const before = this.#lfoSamples[0]!
     const value = this.#lfoSamples.at(-1)!
-    return { note, live: { lfo: { value, rising: value >= before }, envelope: voice?.progress(ctx.currentTime), output } }
+    return { note, live: { lfo: { value, rising: value >= before }, elapsed: voice?.elapsed(ctx.currentTime) ?? 0, envelope: voice?.progress(ctx.currentTime), output } }
   }
 
   /** Browsers block audio until the user interacts, so this runs on every note. */

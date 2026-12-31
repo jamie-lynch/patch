@@ -36,9 +36,9 @@ export const PRESETS = Object.fromEntries(
   PRESET_NAMES.map((name) => [name, merge(DEFAULT_PATCH, CHANGES[name])]),
 ) as Record<PresetName, Patch>
 
-/** The preset these settings came from, until something other than volume or a bypass changes. */
+/** The preset these settings came from, until something you can hear changes, other than volume or a bypass. */
 export const presetOf = (patch: Patch) =>
   PRESET_NAMES.find((name) => {
-    const { bypass, volume } = patch
-    return JSON.stringify(merge(PRESETS[name], { bypass, volume })) === JSON.stringify(patch)
+    const { bypass, volume, advanced, second, noise } = patch
+    return JSON.stringify(merge(PRESETS[name], { bypass, volume, advanced, ...(!advanced && { second, noise }) })) === JSON.stringify(patch)
   })

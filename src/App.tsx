@@ -20,7 +20,7 @@ import { useKeyLabels } from './useKeyLabels'
 import { useLesson } from './useLesson'
 import { useSynth } from './useSynth'
 import { EnvelopeGraph } from './views/EnvelopeGraph'
-import { FilterCurveScreen, FilterWaveScreen, LfoScreen, OscillatorScreen, ScopeScreen, SpectrumScreen } from './views/screens'
+import { FilterCurveScreen, FilterWaveScreen, LfoScreen, MixScreen, OscillatorScreen, ScopeScreen, SpectrumScreen } from './views/screens'
 
 const wave = (name: string, path: string) => (
   <>
@@ -60,6 +60,7 @@ const LFO_NOTES: Record<LfoTarget, string> = {
 /** What the guide offers to explain when you switch panel on a phone. */
 const MAIN_CONTROL: Record<Stage, Topic> = {
   oscillator: 'waveform',
+  second: 'level',
   filter: 'cutoff',
   amplifier: 'attack',
   output: 'volume',
@@ -69,6 +70,8 @@ const MAIN_CONTROL: Record<Stage, Topic> = {
 const LISTS = { lessons: 'Lessons', challenges: 'Challenges' }
 type List = keyof typeof LISTS
 
+const SIMPLE_STAGES = Object.fromEntries(Object.entries(STAGES).filter(([stage]) => stage !== 'second')) as typeof STAGES
+
 export function App() {
   const [patch, setPatch] = useState<Patch>(() => fromHash(location.hash) ?? DEFAULT_PATCH)
   const { engine, held, noteOn, noteOff, octave, shiftOctave } = useSynth(patch)
@@ -77,7 +80,9 @@ export function App() {
   const [topic, setTopic] = useState<Topic>(() => (fromHash(location.hash) ? 'shared' : 'start'))
   const label = useKeyLabels()
 
-  const { oscillator, filter, envelope, lfo, bypass } = patch
+  const { oscillator, second, filter, envelope, lfo, bypass, advanced } = patch
+  // The second oscillator's panel goes away with the Advanced switch, whatever turned that off.
+  const shown = stage === 'second' && !advanced ? 'oscillator' : stage
   // Notes from examples don't count towards a lesson's task.
   const playing = [...held.keys()].some((id) => !id.startsWith('demo'))
   const lesson = useLesson({ patch, setPatch, setStage, playing })
@@ -135,7 +140,7 @@ export function App() {
     demo.stop()
     setPatch((now) => merge(now, change))
   }
-  type Section = 'oscillator' | 'filter' | 'envelope' | 'lfo'
+  type Section = 'oscillator' | 'second' | 'filter' | 'envelope' | 'lfo'
   /** Makes a change handler for one setting, such as set('filter', 'cutoff'). */
   const set =
     <S extends Section, K extends keyof Patch[S]>(section: S, key: K) =>
@@ -146,11 +151,16 @@ export function App() {
     topic,
     toggle: () => edit({ bypass: { [stage]: !bypass[stage] } }),
   })
+  const toggleAdvanced = () => {
+    edit({ advanced: !advanced })
+    setTopic(advanced ? 'start' : 'advanced')
+    setStage(advanced ? 'oscillator' : 'second')
+  }
   const choosePreset = (name: PresetName) => {
     setTopic(`preset-${name}`)
-    const { oscillator, filter, envelope, lfo, bypass } = PRESETS[name]
+    const { oscillator, second, noise, filter, envelope, lfo, bypass } = PRESETS[name]
     // Keeps your volume, because a sudden jump in loudness is unpleasant.
-    const steps = [{ oscillator, filter, envelope, lfo, bypass }]
+    const steps = [{ oscillator, second, noise, filter, envelope, lfo, bypass }]
     const sustained = name === 'Pad' || name === 'Organ'
     demo.play({ steps, chord: sustained, hold: sustained || name === 'Wobble' ? 1.8 : 0.7 }, firstNote(octave))
   }
@@ -171,6 +181,11 @@ export function App() {
       <main>
         <div className="title">
           <h1>patch</h1>
+          {!doing && (
+            <button type="button" className="advanced" aria-pressed={advanced} onClick={toggleAdvanced}>
+              Advanced
+            </button>
+          )}
           {!doing &&
             (Object.keys(LISTS) as List[]).map((list) => (
               <button
@@ -254,8 +269,8 @@ export function App() {
           <div className="stages">
             <Choice<Stage>
               label="Show"
-              options={STAGES}
-              value={stage}
+              options={advanced ? STAGES : SIMPLE_STAGES}
+              value={shown}
               onChange={(next) => {
                 demo.stop()
                 setStage(next)
@@ -265,7 +280,7 @@ export function App() {
           </div>
 
           <div className="path">
-            <Panel title="Oscillator" current={stage === 'oscillator'}>
+            <Panel title="Oscillator" current={shown === 'oscillator'}>
               <OscillatorScreen {...view} />
               {current?.step.alsoShow === 'frequencies' && (
                 <div className="beside">
@@ -280,7 +295,7 @@ export function App() {
               <Slider label="Fine tune" topic="fineTune" range={RANGES.fineTune} value={oscillator.fineTune} onChange={set('oscillator', 'fineTune')} />
             </Panel>
 
-            <Panel title="Filter" current={stage === 'filter'} bypass={bypassing('filter', 'bypassFilter')}>
+            <Panel title="Filter" current={shown === 'filter'} bypass={bypassing('filter', 'bypassFilter')}>
               <FilterWaveScreen {...view} />
               <FilterCurveScreen {...view} />
               <Explained topic="filterType">
@@ -291,7 +306,7 @@ export function App() {
               <Slider label="Resonance" topic="resonance" range={RANGES.resonance} value={filter.resonance} onChange={set('filter', 'resonance')} />
             </Panel>
 
-            <Panel title="Amplifier" current={stage === 'amplifier'} bypass={bypassing('amplifier', 'bypassAmplifier')}>
+            <Panel title="Amplifier" current={shown === 'amplifier'} bypass={bypassing('amplifier', 'bypassAmplifier')}>
               <EnvelopeGraph
                 {...view}
                 onGrab={(handle) => guide.setTopic(handle === 'decay' ? 'sustain' : handle)}
@@ -304,7 +319,7 @@ export function App() {
               <Slider label="Release" topic="release" range={RANGES.release} value={envelope.release} onChange={set('envelope', 'release')} />
             </Panel>
 
-            <Panel title="Output" current={stage === 'output'}>
+            <Panel title="Output" current={shown === 'output'}>
               <ScopeScreen {...view} />
               <SpectrumScreen {...view} />
               <Slider
@@ -317,7 +332,26 @@ export function App() {
             </Panel>
           </div>
 
-          <Panel title="LFO" current={stage === 'lfo'} className="lfo" bypass={bypassing('lfo', 'bypassLfo')}>
+          {advanced && (
+            <Panel title="Second oscillator and noise" current={shown === 'second'} className="second">
+              <MixScreen {...view} />
+              <div>
+                <Explained topic="waveform2">
+                  <Choice label="Second waveform" options={WAVES} value={second.waveform} onChange={set('second', 'waveform')} />
+                </Explained>
+              </div>
+              <div>
+                <Slider label="Level" topic="level" range={RANGES.level} value={second.level} onChange={set('second', 'level')} />
+                <Slider label="Detune" topic="detune" range={RANGES.fineTune} value={second.fineTune} onChange={set('second', 'fineTune')} />
+              </div>
+              <div>
+                <Slider label="Octave" topic="octave2" range={RANGES.octave} value={second.octave} onChange={set('second', 'octave')} />
+                <Slider label="Noise" topic="noise" range={RANGES.noise} value={patch.noise} onChange={(noise) => edit({ noise })} />
+              </div>
+            </Panel>
+          )}
+
+          <Panel title="LFO" current={shown === 'lfo'} className="lfo" bypass={bypassing('lfo', 'bypassLfo')}>
             <LfoScreen {...view} />
             {current?.step.alsoShow === 'filter' && (
               <div className="beside">

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { DEFAULT_PATCH, merge, type Patch } from '../src/patch'
 import { PRESET_NAMES, PRESETS } from '../src/presets'
-import { decibels, filterResponse, waveShape } from '../src/views/maths'
+import { decibels, filterResponse, mixShape, waveShape } from '../src/views/maths'
 
 const RATE = 48000
 const A4 = 69
@@ -14,6 +14,9 @@ const PLAIN: Patch = {
   lfo: { rate: 5, depth: 0, target: 'pitch' },
   volume: 1,
   bypass: { filter: false, amplifier: false, lfo: false },
+  second: DEFAULT_PATCH.second,
+  noise: 0,
+  advanced: false,
 }
 
 interface Take {
@@ -137,6 +140,32 @@ for (const type of ['lowpass', 'highpass', 'bandpass'] as const) {
   })
 }
 
+test('two detuned oscillators drift apart, and the screens show it', async ({ page }) => {
+  const patch = merge(PLAIN, { advanced: true, second: { waveform: 'sine', octave: 0, fineTune: 1200 * Math.log2(444 / 440), level: 1 } })
+  // 440 and 444 Hz cancel out after an eighth of a second, and are back in step after a quarter.
+  const samples = await render(page, patch)
+  expect(peak(between(samples, 0.373, 0.377))).toBeLessThan(0.02)
+  expect(peak(between(samples, 0.498, 0.502))).toBeCloseTo(0.2 * Math.SQRT2, 1)
+
+  const mixed = merge(patch, { oscillator: { waveform: 'sawtooth' }, second: { waveform: 'square', octave: -1 } })
+  const heard = between(await render(page, mixed), 0.3, 0.4)
+  // The drawing starts at a whole cycle of the first oscillator: at 0.3 s that's its 132nd.
+  const points = 4 * Math.round(RATE / 440) + 1
+  const drawn = mixShape(mixed, { note: 440, cycles: ((points - 1) * 440) / RATE, points, elapsed: 0.3 + 1e-6 })
+  const dot = (a: number[], b: number[]) => a.reduce((sum, x, i) => sum + x * b[i]!, 0)
+  const cut = heard.slice(0, points)
+  expect(dot(cut, drawn) / Math.sqrt(dot(cut, cut) * dot(drawn, drawn))).toBeGreaterThan(0.98)
+})
+
+test('noise has every frequency and no pitch', async ({ page }) => {
+  const samples = between(await render(page, merge(PLAIN, { advanced: true, noise: 1, bypass: { filter: true } })), 0.1, 0.9)
+  const power = (s: number[]) => s.reduce((sum, x) => sum + x * x, 0) / s.length
+  expect(Math.sqrt(power(samples))).toBeCloseTo(0.2 / Math.sqrt(3), 2)
+  expect(strength(samples, 440)).toBeLessThan(0.01)
+  const dark = between(await render(page, merge(PLAIN, { advanced: true, noise: 1, filter: { cutoff: 500 } })), 0.1, 0.9)
+  expect(power(dark)).toBeLessThan(power(samples) * 0.1)
+})
+
 test('the envelope rises, falls to sustain, holds and fades', async ({ page }) => {
   const patch = { ...PLAIN, envelope: { attack: 0.2, decay: 0.2, sustain: 0.5, release: 0.2 } }
   const samples = await render(page, patch, { stop: 0.7, length: 1.2 })
@@ -167,6 +196,7 @@ test('the LFO bends pitch, volume or filter', async ({ page }) => {
 // A 440 Hz sine at this level moves at most 0.0116 per sample. A click is a far bigger jump.
 const NO_CLICK = 0.013
 const slow = { ...PLAIN, envelope: { attack: 0.3, decay: 0.5, sustain: 0.4, release: 0.1 } }
+const TWO_SINES = merge(PLAIN, { advanced: true, second: { waveform: 'sine', fineTune: 0, level: 1 } })
 const cases: [string, Patch, Take][] = [
   ['held note', PLAIN, { stop: 0.50057 }],
   ['released mid-attack', slow, { stop: 0.15057 }],
@@ -176,6 +206,8 @@ const cases: [string, Patch, Take][] = [
   ['volume changed', PLAIN, { change: { at: 0.40057, patch: { ...PLAIN, volume: 0.2 } } }],
   ['LFO switched to volume', PLAIN, { change: { at: 0.4, patch: { ...PLAIN, lfo: { rate: 5, depth: 1, target: 'volume' } } } }],
   ['filter bypassed', merge(PLAIN, { filter: { cutoff: 440 } }), { change: { at: 0.4, patch: merge(PLAIN, { filter: { cutoff: 440 }, bypass: { filter: true } }) } }],
+  ['second oscillator brought in', PLAIN, { change: { at: 0.40057, patch: TWO_SINES } }],
+  ['second oscillator switched off', TWO_SINES, { change: { at: 0.40057, patch: { ...TWO_SINES, advanced: false } } }],
   ['amplifier bypassed', slow, { change: { at: 0.6, patch: merge(slow, { bypass: { amplifier: true } }) } }],
 ]
 for (const [name, patch, take] of cases) {
@@ -183,7 +215,9 @@ for (const [name, patch, take] of cases) {
     test.skip(!!take.change && browserName === 'firefox', 'Firefox can\'t pause an offline render to change a setting')
     const samples = await render(page, patch, take)
     expect(peak(samples)).toBeGreaterThan(0.05)
-    expect(biggestJump(samples)).toBeLessThan(NO_CLICK)
+    // Two sines in step make a taller wave, which is steeper by the same amount.
+    const steeper = [patch, take.change?.patch].includes(TWO_SINES) ? Math.SQRT2 : 1
+    expect(biggestJump(samples)).toBeLessThan(NO_CLICK * steeper)
   })
 }
 

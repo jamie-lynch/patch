@@ -41,4 +41,6 @@ export const RANGES = {
   rate: { min: 0.1, max: 12, steps: 200, curve: 'log', format: (v) => `${v.toFixed(1)} Hz` },
   depth: level,
   volume: level,
+  level,
+  noise: level,
 } satisfies Record<string, Range>

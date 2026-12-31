@@ -65,6 +65,7 @@ test('settings change a note while it is held', async ({ page }) => {
 test('every control works without errors while playing', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
+  await page.getByRole('button', { name: 'Advanced' }).click()
   await page.keyboard.down('a')
   for (const slider of await page.getByRole('slider').all()) {
     for (const end of ['max', 'min']) await slider.fill((await slider.getAttribute(end))!)
@@ -394,4 +395,49 @@ test('playing a key stops the mystery sound', async ({ page }) => {
   await page.keyboard.press('d')
   await expect(mystery).not.toHaveClass('sounding')
   await expect.poll(() => read(page, 'level')).toBeLessThan(0.001)
+})
+
+test('the Advanced switch adds a second oscillator and noise', async ({ page, context }) => {
+  const advanced = page.getByRole('button', { name: 'Advanced' })
+  const panel = page.getByRole('region', { name: 'Second oscillator' })
+  await expect(panel).toBeHidden()
+  await advanced.click()
+  await expect(page.getByRole('heading', { name: 'More to mix' })).toBeVisible()
+
+  const raw = screen(page, /oscillator's wave/)
+  const mix = screen(page, /mixed together/)
+  await expect(mix).toHaveAttribute('d', (await raw.getAttribute('d'))!)
+  const level = panel.getByRole('slider', { name: 'Level' })
+  await level.fill('80')
+  await panel.getByRole('button', { name: 'Square' }).click()
+  await panel.getByRole('slider', { name: 'Noise' }).fill('20')
+  await expect(mix).not.toHaveAttribute('d', (await raw.getAttribute('d'))!)
+
+  // Links carry the extra settings, and show the controls for them.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (text) => void Object.assign(window, { copied: text })
+  })
+  await page.getByRole('button', { name: 'Share' }).click()
+  await expect(page.getByRole('status')).toHaveText('Link to this sound copied')
+  const friend = await context.newPage()
+  await friend.goto(await page.evaluate(() => (window as unknown as { copied: string }).copied))
+  await expect(friend.getByRole('slider', { name: 'Level' })).toHaveValue('80')
+  await expect(friend.getByRole('slider', { name: 'Noise' })).toHaveValue('20')
+  await friend.close()
+
+  // Lessons use the simple synth, then give the advanced one back.
+  await page.getByRole('button', { name: 'Lessons' }).click()
+  await page.getByRole('button', { name: 'Start: What is' }).click()
+  await expect(panel).toBeHidden()
+  await page.getByRole('button', { name: 'Leave lesson' }).click()
+  await expect(level).toHaveValue('80')
+
+  // Switching off hides and silences the extras, but remembers them.
+  await advanced.click()
+  await expect(panel).toBeHidden()
+  await expect(page.getByRole('group', { name: 'Presets' }).getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
+  await advanced.click()
+  await expect(level).toHaveValue('80')
+  await page.getByRole('group', { name: 'Presets' }).getByRole('button', { name: 'Organ' }).click()
+  await expect(level).toHaveValue('0')
 })

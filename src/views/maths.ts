@@ -1,4 +1,4 @@
-import type { Patch, Waveform } from '../patch'
+import { mixOf, type Patch, type Waveform } from '../patch'
 
 const SAMPLE_RATE = 48000
 const HIGHEST_AUDIBLE = 20000
@@ -57,9 +57,11 @@ const UNFILTERED = (): Response => ({ re: 1, im: 0 })
 /** The shape of a wave over some number of cycles, optionally after a filter. */
 export function waveShape(
   waveform: Waveform,
-  { frequency, cycles, points, filter = UNFILTERED }: {
+  { frequency, cycles, from = 0, points, filter = UNFILTERED }: {
     frequency: number
     cycles: number
+    /** How far through a cycle to begin, from 0 to 1. */
+    from?: number
     points: number
     filter?: (frequency: number) => Response
   },
@@ -73,11 +75,88 @@ export function waveShape(
     if (strength === 0) continue
     const { re, im } = filter(n * frequency)
     for (let i = 0; i < points; i++) {
-      const phase = (2 * Math.PI * n * cycles * i) / (points - 1)
+      const phase = 2 * Math.PI * n * (from + (cycles * i) / (points - 1))
       shape[i]! += strength * (re * Math.sin(phase) + im * Math.cos(phase))
     }
   }
   return shape
+}
+
+/** Random numbers from 0 to 1 that come out the same for the same seed. */
+function randoms(seed: number) {
+  let state = seed
+  return () => {
+    state = (state + 0x6d2b79f5) | 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32
+  }
+}
+
+/**
+ * A stretch of white noise, optionally after a filter. Like any sound it can be built from
+ * sine waves: here one at every frequency, equally strong, with random timing.
+ */
+export function noiseShape({ seconds, points, seed, filter = UNFILTERED }: {
+  seconds: number
+  points: number
+  seed: number
+  filter?: (frequency: number) => Response
+}) {
+  const random = randoms(seed)
+  const size = points - 1
+  const count = Math.floor((SAMPLE_RATE / 2) * seconds)
+  // Numbers from -1 to 1 have an average power of a third, shared here between the sine waves.
+  const strength = Math.sqrt(2 / 3 / count)
+  // Sines faster than the points can show look like slower ones, so they can be added together first.
+  const bins = Array.from({ length: size }, () => ({ re: 0, im: 0 }))
+  for (let k = 1; k <= count; k++) {
+    const angle = 2 * Math.PI * random()
+    const { re, im } = filter(k / seconds)
+    const bin = bins[k % size]!
+    bin.re += strength * Math.hypot(re, im) * Math.cos(angle)
+    bin.im += strength * Math.hypot(re, im) * Math.sin(angle)
+  }
+  const cos = Array.from({ length: size }, (_, i) => Math.cos((2 * Math.PI * i) / size))
+  const sin = Array.from({ length: size }, (_, i) => Math.sin((2 * Math.PI * i) / size))
+  return Array.from({ length: points }, (_, i) =>
+    bins.reduce((sum, { re, im }, k) => sum + re * cos[(k * i) % size]! - im * sin[(k * i) % size]!, 0),
+  )
+}
+
+/** New noise this many times a second, which is fast enough to look alive. */
+const NOISE_FRAMES = 30
+
+/** The wave going into the filter, or coming out of it: both oscillators and the noise. */
+export function mixShape(patch: Patch, { note, bend = 0, cycles, points, elapsed, filter }: {
+  /** The frequency of the key, in Hz. */
+  note: number
+  /** Cents the LFO has moved the pitch. */
+  bend?: number
+  /** Cycles of the key to draw. */
+  cycles: number
+  points: number
+  /** Seconds since the note began. */
+  elapsed: number
+  filter?: (frequency: number) => Response
+}) {
+  const { oscillator, second } = patch
+  const mix = mixOf(patch)
+  const ratio = ({ octave, fineTune }: { octave: number; fineTune: number }) => 2 ** (octave + (fineTune + bend) / 1200)
+  const shapes: [number, number[]][] = []
+  if (mix.first > 1e-6) shapes.push([mix.first, waveShape(oscillator.waveform, { frequency: note * ratio(oscillator), cycles: cycles * ratio(oscillator), points, filter })])
+  if (mix.second > 1e-6) {
+    // Two oscillators slightly out of tune drift apart and back together. The drawing starts where the
+    // first begins a cycle, so this is where the second has got to by then. Counting cycles in groups
+    // stops the drawing flipping about when the second is octaves lower.
+    const apart = ratio(second) / ratio(oscillator)
+    const group = 2 ** Math.max(0, oscillator.octave - second.octave)
+    const cyclesSoFar = Math.floor((elapsed * note * ratio(oscillator)) / group) * group
+    const from = (cyclesSoFar * apart) % 1
+    shapes.push([mix.second, waveShape(second.waveform, { frequency: note * ratio(second), cycles: cycles * ratio(second), from, points, filter })])
+  }
+  if (mix.noise > 0) shapes.push([mix.noise, noiseShape({ seconds: cycles / note, points, seed: Math.floor(elapsed * NOISE_FRAMES), filter })])
+  return Array.from({ length: points }, (_, i) => shapes.reduce((sum, [gain, shape]) => sum + gain * shape[i]!, 0))
 }
 
 /** Shrinks a wave that is too big for its screen, but never enlarges a quiet one. */

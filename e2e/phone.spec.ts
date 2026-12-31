@@ -132,3 +132,16 @@ test('a challenge leaves room for the controls', async ({ page }) => {
   await page.getByRole('button', { name: 'Check' }).tap()
   await expect(page.getByText('It’s a match!')).toBeVisible()
 })
+
+test('Advanced adds a tab, and never leaves the panel empty', async ({ page }) => {
+  const tabs = page.getByRole('group', { name: 'Show', exact: true })
+  await expect(tabs.getByRole('button')).toHaveCount(5)
+  await page.getByRole('button', { name: 'Advanced' }).tap()
+  await expect(tabs.getByRole('button', { name: 'Osc 2' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('region', { name: 'Second oscillator' })).toBeVisible()
+  for (const tab of await tabs.getByRole('button').all()) expect(await tab.evaluate((b) => b.scrollWidth <= b.clientWidth)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.getByRole('button', { name: 'Advanced' }).tap()
+  await expect(page.getByRole('region', { name: 'Oscillator', exact: true })).toBeVisible()
+  await expect(page.locator('.panel:visible')).toHaveCount(1)
+})

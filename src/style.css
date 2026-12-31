@@ -21,6 +21,7 @@ h2 { margin: 0; font-size: 18px; }
 .title { display: flex; gap: 10px; align-items: center; }
 .title h1 { margin-right: auto; }
 .title button { min-height: 44px; padding: 6px 18px; background: #fff; border: 0; border-radius: 8px; }
+.title .advanced[aria-pressed='true'] { background: var(--yellow); }
 .intro { margin: 10px 0 24px; color: #fff; font-size: 17px; }
 
 button { touch-action: manipulation; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
@@ -87,7 +88,8 @@ button { touch-action: manipulation; font: inherit; font-weight: 600; color: inh
 input[type='range'] { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0; accent-color: var(--red); cursor: pointer; }
 
 .lfo { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-content: start; }
-.lfo header { grid-column: 1 / -1; }
+.lfo header, .second header { grid-column: 1 / -1; }
+.second { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 36px; align-content: start; }
 
 /* Marks the control the guide is talking about. */
 .explained { border-radius: 8px; }
@@ -187,6 +189,7 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
 }
 @media (max-width: 900px) {
   .path { grid-template-columns: repeat(2, 1fr); }
+  .second { grid-template-columns: repeat(2, 1fr); }
   .path .panel:nth-child(2)::after { display: none; }
   .synth { grid-template-columns: 1fr; }
 }
@@ -198,7 +201,8 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   main { padding: 12px 10px; }
   h1 { font-size: 30px; }
   .title { gap: 6px; }
-  .title button { padding: 6px 12px; }
+  .title { flex-wrap: wrap; }
+  .title button { padding: 6px 9px; font-size: 14px; }
   .intro { display: none; }
   .synth { grid-template-columns: 1fr; gap: 10px; margin-top: 10px; padding: 10px; }
 
@@ -208,7 +212,8 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   .presets .choice { display: flex; gap: 6px; margin: -4px; padding: 4px; overflow-x: auto; }
   .presets .choice button { flex: 1 0 auto; padding: 6px 13px; }
   .stages { display: block; }
-  .stages .choice { grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .stages .choice { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 1fr; gap: 4px; }
+  .stages .choice:has(button:nth-child(6)) button { font-size: 13px; }
   .stages button { padding: 6px 2px; }
 
   .path { display: contents; }
@@ -221,7 +226,8 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   .path .panel > :not(.screen), .path .screen:only-of-type { grid-column: 1 / -1; }
   .beside { display: contents; }
   .path .panel:has(> .beside) .screen { grid-column: auto; }
-  .lfo { grid-template-columns: 1fr; }
+  .lfo, .second { grid-template-columns: 1fr; }
+  .second .choice { margin-bottom: 10px; }
   .lfo:has(> .beside) { grid-template-columns: 1fr 1fr; gap: 0 10px; }
   .lfo:has(> .beside) > :not(.screen, .beside) { grid-column: 1 / -1; }
   input[type='range'] { height: 44px; }

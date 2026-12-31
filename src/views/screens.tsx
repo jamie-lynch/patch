@@ -4,7 +4,7 @@ import { FILTER_SWEEP, VIBRATO } from '../audio/synth'
 import { PEAK } from '../audio/voice'
 import { midiToFrequency } from '../notes'
 import { audible, type Patch } from '../patch'
-import { decibels, filterResponse, findTrigger, fit, waveShape } from './maths'
+import { decibels, filterResponse, findTrigger, fit, mixShape } from './maths'
 import { path, Screen, useLive, WIDTH, type ViewProps } from './Screen'
 
 const HEIGHT = 84
@@ -31,14 +31,16 @@ function lfoShift(patch: Patch, { live }: Readings, target: 'pitch' | 'filter') 
 
 const cutoffNow = (patch: Patch, readings: Readings) => patch.filter.cutoff * ratio(lfoShift(patch, readings, 'filter'))
 
-function waveNow(patch: Patch, readings: Readings, filtered: boolean) {
-  const { octave, fineTune, waveform } = patch.oscillator
-  const shift = ratio(octave * 1200 + fineTune + lfoShift(patch, readings, 'pitch'))
-  return waveShape(waveform, {
-    frequency: midiToFrequency(readings.note) * shift,
-    cycles: CYCLES * shift,
+/** The wave at this moment: the first oscillator alone, all the sources mixed, or that mix after the filter. */
+function waveNow(patch: Patch, readings: Readings, where: 'first' | 'mix' | 'filtered') {
+  const filtered = where === 'filtered' && !patch.bypass.filter
+  return mixShape(where === 'first' ? { ...patch, advanced: false } : patch, {
+    note: midiToFrequency(readings.note),
+    bend: lfoShift(patch, readings, 'pitch'),
+    cycles: CYCLES,
     points: POINTS,
-    ...(filtered && !patch.bypass.filter && { filter: filterResponse(patch.filter, cutoffNow(patch, readings)) }),
+    elapsed: readings.live?.elapsed ?? 0,
+    ...(filtered && { filter: filterResponse(patch.filter, cutoffNow(patch, readings)) }),
   })
 }
 
@@ -47,7 +49,7 @@ const Centre = () => <path className="guide" d={`M0 ${MIDDLE}H${WIDTH}`} />
 export function OscillatorScreen(props: ViewProps) {
   const line = useRef<SVGPathElement>(null)
   useLive(props, (readings) => {
-    line.current?.setAttribute('d', path(waveNow(props.patch, readings, false).map(waveY)))
+    line.current?.setAttribute('d', path(waveNow(props.patch, readings, 'first').map(waveY)))
   })
   return (
     <Screen caption="The raw wave" label="Shape of the oscillator's wave" height={HEIGHT}>
@@ -57,10 +59,23 @@ export function OscillatorScreen(props: ViewProps) {
   )
 }
 
+export function MixScreen(props: ViewProps) {
+  const line = useRef<SVGPathElement>(null)
+  useLive(props, (readings) => {
+    line.current?.setAttribute('d', path(fit(waveNow(props.patch, readings, 'mix'), 1.1).map(waveY)))
+  })
+  return (
+    <Screen caption="Everything that goes into the filter" label="Shape of the oscillators and noise mixed together" height={HEIGHT}>
+      <Centre />
+      <path ref={line} />
+    </Screen>
+  )
+}
+
 export function FilterWaveScreen(props: ViewProps) {
   const line = useRef<SVGPathElement>(null)
   useLive(props, (readings) => {
-    line.current?.setAttribute('d', path(fit(waveNow(props.patch, readings, true), 1.1).map(waveY)))
+    line.current?.setAttribute('d', path(fit(waveNow(props.patch, readings, 'filtered'), 1.1).map(waveY)))
   })
   return (
     <Screen caption="The wave after the filter" label="Shape of the wave after the filter" height={HEIGHT}>

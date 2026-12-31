@@ -23,6 +23,7 @@ export const START = {
   envelope: { attack: 0.01, decay: 0.3, sustain: 1, release: 0.2 },
   lfo: { rate: 3, depth: 0, target: 'pitch' },
   bypass: { filter: false, amplifier: false, lfo: false },
+  advanced: false,
 } satisfies Change
 
 export const CHALLENGES = {
