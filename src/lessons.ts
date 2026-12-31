@@ -44,6 +44,7 @@ const PLAIN = {
   envelope: { attack: 0.01, decay: 0.1, sustain: 1, release: 0.1 },
   lfo: { rate: 5, depth: 0, target: 'pitch' },
   bypass: { filter: true, amplifier: false, lfo: false },
+  advanced: false,
 } satisfies Change
 
 const plain = (oscillator: Change['oscillator'] = {}): Change => ({

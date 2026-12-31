@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decibels, filterResponse, findTrigger, fit, waveShape } from './maths'
+import { decibels, filterResponse, findTrigger, fit, noiseShape, waveShape } from './maths'
 
 describe('waveShape', () => {
   const shape = (waveform: 'square' | 'sawtooth' | 'triangle') =>
@@ -37,4 +37,22 @@ it('fit shrinks loud waves only', () => {
 it('findTrigger finds the first upward crossing', () => {
   expect(findTrigger([1, -1, -0.5, 0.5, 1], 5)).toBe(3)
   expect(findTrigger([1, 1, 1], 3)).toBe(0)
+})
+
+describe('noiseShape', () => {
+  const power = (shape: number[]) => shape.reduce((sum, y) => sum + y * y, 0) / shape.length
+  const noise = (seconds: number, filter?: ReturnType<typeof filterResponse>) =>
+    [1, 2, 3, 4, 5, 6, 7, 8].reduce((sum, seed) => sum + power(noiseShape({ seconds, points: 241, seed, filter })) / 8, 0)
+
+  it('is as strong as the real thing, whatever the length', () => {
+    for (const seconds of [0.002, 0.008, 0.03]) expect(noise(seconds)).toBeCloseTo(1 / 3, 1)
+  })
+  it('gets quieter through a filter', () => {
+    expect(noise(0.008, filterResponse({ type: 'lowpass', cutoff: 1000, resonance: 0 }, 1000))).toBeLessThan(0.05)
+  })
+  it('repeats for the same seed only', () => {
+    const shape = (seed: number) => noiseShape({ seconds: 0.008, points: 51, seed })
+    expect(shape(1)).toEqual(shape(1))
+    expect(shape(1)).not.toEqual(shape(2))
+  })
 })

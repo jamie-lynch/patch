@@ -33,6 +33,7 @@ interface Options {
 
 const WHERE: Record<Stage, string> = {
   oscillator: 'The biggest difference is in the oscillator. Compare the pitch and character of the two sounds.',
+  second: '',
   filter: 'The biggest difference is in the filter. Compare how bright the two sounds are.',
   amplifier: 'The biggest difference is in the amplifier. Compare how the notes begin, hold and end.',
   lfo: 'The biggest difference is in the LFO. Listen for movement: what changes, how fast and how far?',

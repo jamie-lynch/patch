@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { EXPLANATIONS, type Explanation } from './guide'
-import { audible, DEFAULT_PATCH, merge, type Patch } from './patch'
+import { audible, DEFAULT_PATCH, merge, mixOf, type Patch } from './patch'
 import { presetOf, PRESET_NAMES, PRESETS } from './presets'
 import { RANGES, toPosition, toValue, type Range } from './range'
 
 /** Checks that every setting sits where its slider can show it. */
-function expectInRange({ oscillator, filter, envelope, lfo, volume }: Patch) {
-  const values: Record<string, unknown> = { ...oscillator, ...filter, ...envelope, ...lfo, volume }
+function expectInRange({ oscillator, second, noise, filter, envelope, lfo, volume }: Patch) {
+  const values: Record<string, unknown> = { ...second, ...oscillator, noise, ...filter, ...envelope, ...lfo, volume }
   for (const [name, range] of Object.entries(RANGES) as [string, Range][]) {
     const value = values[name] as number
     expect(value, name).toBeGreaterThanOrEqual(range.min)
@@ -22,6 +22,9 @@ describe('presets', () => {
     expect(presetOf(PRESETS[name])).toBe(name)
     expect(presetOf(merge(PRESETS[name], { volume: 0.1, bypass: { filter: true } }))).toBe(name)
     expect(presetOf(merge(PRESETS[name], { filter: { cutoff: 4321 } }))).toBeUndefined()
+    // The second oscillator only counts while it can be heard.
+    expect(presetOf(merge(PRESETS[name], { second: { level: 1 } }))).toBe(name)
+    expect(presetOf(merge(PRESETS[name], { second: { level: 1 }, advanced: true }))).toBeUndefined()
   })
 })
 
@@ -40,4 +43,19 @@ it('audible applies the amplifier and LFO bypasses', () => {
   const patch = merge(DEFAULT_PATCH, { lfo: { depth: 1 }, bypass: { amplifier: true, lfo: true } })
   expect(audible(patch)).toMatchObject({ envelope: { sustain: 1 }, lfo: { depth: 0 } })
   expect(audible(DEFAULT_PATCH)).toEqual(DEFAULT_PATCH)
+})
+
+describe('the mix', () => {
+  const mix = (change: Parameters<typeof merge>[1]) => mixOf(merge(DEFAULT_PATCH, { advanced: true, ...change }))
+  it('is only the first oscillator until something is turned up', () => {
+    expect(mix({})).toEqual({ first: 1, second: 0, noise: 0 })
+    expect(mix({ advanced: false, second: { level: 1 }, noise: 1 })).toEqual({ first: 1, second: 0, noise: 0 })
+  })
+  it('stays about as loud', () => {
+    for (const level of [0, 0.5, 1]) for (const noise of [0, 0.3, 1]) {
+      const { first, second, noise: hiss } = mix({ second: { level }, noise })
+      expect(Math.hypot(first, second, hiss)).toBeCloseTo(1, 10)
+    }
+    expect(mix({ noise: 1 }).first).toBeCloseTo(0, 10)
+  })
 })

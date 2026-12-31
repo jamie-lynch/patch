@@ -15,6 +15,12 @@ describe('links', () => {
     expect(fromHash(toHash(patch))).toEqual({ ...patch, volume: DEFAULT_PATCH.volume })
   })
 
+  it('carries the advanced settings only when they’re in use', () => {
+    const patch = merge(DEFAULT_PATCH, { advanced: true, noise: 0.25, second: { waveform: 'square', octave: -1, fineTune: -7, level: 0.8 } })
+    expect(fromHash(toHash(patch))).toEqual(patch)
+    expect(toHash(merge(patch, { advanced: false }))).toBe(toHash(DEFAULT_PATCH))
+  })
+
   // If this fails, links people have already shared would change sound. Add a version instead.
   it('still opens version 1 links', () => {
     const link = '#v=1&wave=square&octave=-1&tune=12&filter=bandpass&cutoff=523.3&resonance=7.5&attack=0.2&decay=0.4&sustain=0.35&release=1.5&lfo=volume&rate=6.5&depth=0.8&bypass=amplifier'
@@ -25,6 +31,10 @@ describe('links', () => {
       lfo: { target: 'volume', rate: 6.5, depth: 0.8 },
       volume: DEFAULT_PATCH.volume,
       bypass: { filter: false, amplifier: true, lfo: false },
+      // Added since. Old links must leave these silent.
+      advanced: false,
+      noise: 0,
+      second: DEFAULT_PATCH.second,
     })
   })
 

@@ -56,7 +56,10 @@ const BYPASSED = {
   lfo: { topic: 'bypassLfo', advice: 'The LFO is bypassed. Switch it back on.' },
 } satisfies Record<string, Pick<Difference, 'topic' | 'advice'>>
 
-/** What you'd need to change to get from one sound to another, biggest difference first. */
+/**
+ * What you'd need to change to get from one sound to another, biggest difference first.
+ * Challenges only use the simple synth, so the advanced settings aren't compared.
+ */
 export function differences(from: Patch, to: Patch): Difference[] {
   const mine = heard(from)
   const target = heard(to)

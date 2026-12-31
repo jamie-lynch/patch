@@ -55,7 +55,9 @@ Every push to `main` runs the checks, then publishes to GitHub Pages.
    - Shareable links (done)
    - Lessons (done)
    - Match-the-sound challenges (done)
-   - A richer engine: second oscillator, noise, pulse width and a filter envelope
+   - A richer engine, behind an Advanced switch
+     - Second oscillator and noise (done)
+     - Pulse width and a filter envelope
 
 ## Licence
 

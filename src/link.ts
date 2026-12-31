@@ -5,7 +5,7 @@ import { RANGES, type Range } from './range'
  * Turns a patch into the part of a link after the #, and back. For example:
  *   v=1&wave=sawtooth&octave=0&tune=0&filter=lowpass&cutoff=2000...
  * It holds every setting, not just the changed ones, so a link keeps its sound even if the
- * default patch changes. People keep links, so never change what a name means: add a new
+ * default patch changes. The advanced settings are only there if the sound uses them. People keep links, so never change what a name means: add a new
  * version instead. Volume is left out, because it belongs to whoever is listening.
  */
 const VERSION = '1'
@@ -13,7 +13,7 @@ const STAGES = ['filter', 'amplifier', 'lfo'] as const
 
 const short = (value: number) => String(Number(value.toPrecision(4)))
 
-export function toHash({ oscillator, filter, envelope, lfo, bypass }: Patch) {
+export function toHash({ oscillator, filter, envelope, lfo, bypass, advanced, second, noise }: Patch) {
   const bypassed = STAGES.filter((stage) => bypass[stage])
   return new URLSearchParams({
     v: VERSION,
@@ -30,6 +30,13 @@ export function toHash({ oscillator, filter, envelope, lfo, bypass }: Patch) {
     lfo: lfo.target,
     rate: short(lfo.rate),
     depth: short(lfo.depth),
+    ...(advanced && {
+      wave2: second.waveform,
+      octave2: short(second.octave),
+      tune2: short(second.fineTune),
+      level2: short(second.level),
+      noise: short(noise),
+    }),
     ...(bypassed.length && { bypass: bypassed.join('.') }),
   }).toString()
 }
@@ -47,7 +54,7 @@ export function fromHash(hash: string): Patch | undefined {
   const choice = <T extends string>(name: string, options: readonly T[], fallback: T) =>
     options.find((option) => option === params.get(name)) ?? fallback
 
-  const { oscillator, filter, envelope, lfo } = DEFAULT_PATCH
+  const { oscillator, second, filter, envelope, lfo } = DEFAULT_PATCH
   const bypassed = params.get('bypass')?.split('.') ?? []
   return merge(DEFAULT_PATCH, {
     oscillator: {
@@ -55,6 +62,14 @@ export function fromHash(hash: string): Patch | undefined {
       octave: Math.round(number('octave', RANGES.octave, oscillator.octave)),
       fineTune: number('tune', RANGES.fineTune, oscillator.fineTune),
     },
+    second: {
+      waveform: choice('wave2', WAVEFORMS, second.waveform),
+      octave: Math.round(number('octave2', RANGES.octave, second.octave)),
+      fineTune: number('tune2', RANGES.fineTune, second.fineTune),
+      level: number('level2', RANGES.level, second.level),
+    },
+    noise: number('noise', RANGES.noise, DEFAULT_PATCH.noise),
+    advanced: params.has('level2') || params.has('noise'),
     filter: {
       type: choice('filter', FILTER_TYPES, filter.type),
       cutoff: number('cutoff', RANGES.cutoff, filter.cutoff),
