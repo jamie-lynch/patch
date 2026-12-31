@@ -43,4 +43,7 @@ export const RANGES = {
   volume: level,
   level,
   noise: level,
+  // Past halfway a pulse is the same shape upside down, which sounds the same.
+  width: { min: 0.05, max: 0.5, steps: 45, curve: 'linear', format: percent },
+  amount: { min: -1, max: 1, steps: 200, curve: 'linear', format: (v) => (v > 0.0005 ? `+${percent(v)}` : percent(v)) },
 } satisfies Record<string, Range>

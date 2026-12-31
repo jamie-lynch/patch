@@ -13,7 +13,7 @@ describe('ranges', () => {
 
   it('covers every default setting', () => {
     const { oscillator, filter, envelope, lfo, volume } = DEFAULT_PATCH
-    const values: Record<string, unknown> = { ...DEFAULT_PATCH.second, noise: DEFAULT_PATCH.noise, ...oscillator, ...filter, ...envelope, ...lfo, volume }
+    const values: Record<string, unknown> = { ...DEFAULT_PATCH.second, ...DEFAULT_PATCH.filterEnvelope, noise: DEFAULT_PATCH.noise, ...oscillator, ...filter, ...envelope, ...lfo, volume }
     for (const [name, range] of Object.entries(RANGES)) {
       expect(values[name], name).toBeGreaterThanOrEqual(range.min)
       expect(values[name], name).toBeLessThanOrEqual(range.max)

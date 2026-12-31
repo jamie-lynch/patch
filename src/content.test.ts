@@ -5,8 +5,8 @@ import { presetOf, PRESET_NAMES, PRESETS } from './presets'
 import { RANGES, toPosition, toValue, type Range } from './range'
 
 /** Checks that every setting sits where its slider can show it. */
-function expectInRange({ oscillator, second, noise, filter, envelope, lfo, volume }: Patch) {
-  const values: Record<string, unknown> = { ...second, ...oscillator, noise, ...filter, ...envelope, ...lfo, volume }
+function expectInRange({ oscillator, second, noise, filterEnvelope, filter, envelope, lfo, volume }: Patch) {
+  const values: Record<string, unknown> = { ...second, ...filterEnvelope, ...oscillator, noise, ...filter, ...envelope, ...lfo, volume }
   for (const [name, range] of Object.entries(RANGES) as [string, Range][]) {
     const value = values[name] as number
     expect(value, name).toBeGreaterThanOrEqual(range.min)
@@ -22,8 +22,9 @@ describe('presets', () => {
     expect(presetOf(PRESETS[name])).toBe(name)
     expect(presetOf(merge(PRESETS[name], { volume: 0.1, bypass: { filter: true } }))).toBe(name)
     expect(presetOf(merge(PRESETS[name], { filter: { cutoff: 4321 } }))).toBeUndefined()
-    // The second oscillator only counts while it can be heard.
-    expect(presetOf(merge(PRESETS[name], { second: { level: 1 } }))).toBe(name)
+    // The advanced settings only count while they can be heard.
+    expect(presetOf(merge(PRESETS[name], { second: { level: 1 }, oscillator: { width: 0.2 }, filterEnvelope: { amount: 1 } }))).toBe(name)
+    expect(presetOf(merge(PRESETS[name], { filterEnvelope: { amount: 1 }, advanced: true }))).toBeUndefined()
     expect(presetOf(merge(PRESETS[name], { second: { level: 1 }, advanced: true }))).toBeUndefined()
   })
 })

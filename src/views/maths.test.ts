@@ -16,6 +16,15 @@ describe('waveShape', () => {
     expect(triangle[25]).toBeCloseTo(1, 1)
     expect(triangle[50]).toBeCloseTo(0, 5)
   })
+
+  it('draws a narrow pulse, centred on its average', () => {
+    const pulse = waveShape('square', { frequency: 200, cycles: 1, points: 101, width: 0.2 })
+    expect(pulse[10]).toBeCloseTo(1.6, 1)
+    expect(pulse[60]).toBeCloseTo(-0.4, 1)
+    // Nearly even has to look nearly the same as even, or the slider would jump.
+    const near = waveShape('square', { frequency: 200, cycles: 1, points: 101, width: 0.4999 })
+    shape('square').forEach((y, i) => expect(near[i]).toBeCloseTo(y, 1))
+  })
 })
 
 describe('filterResponse', () => {

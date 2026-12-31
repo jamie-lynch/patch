@@ -30,6 +30,7 @@ npm run build   # type check and build into dist/
 - `src/link.ts`: turns a patch into a shareable link and back
 - `src/audio/`: plain TypeScript on the Web Audio API, with no React
   - `voice.ts`: one note (oscillator, filter, amplifier)
+  - `curve.ts`: the envelope that shapes a note's volume or filter
   - `synth.ts`: what all notes share (LFO, tremolo, volume)
   - `engine.ts`: which notes are playing, and getting the browser to allow sound
 - `src/views/`: the screens. The oscillator and filter screens are worked out from the patch in
@@ -52,6 +53,5 @@ Every push to `main` runs the checks, then publishes to GitHub Pages.
    - Shareable links (done)
    - Lessons (done)
    - Match-the-sound challenges (done)
-   - A richer engine, behind an Advanced switch
-     - Second oscillator and noise (done)
-     - Pulse width and a filter envelope
+   - A richer engine, behind an Advanced switch: second oscillator, noise, pulse width and a
+     filter envelope (done)

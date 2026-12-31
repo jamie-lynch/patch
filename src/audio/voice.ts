@@ -1,5 +1,7 @@
-import { curveLevel, timeConstant, type EnvelopeProgress } from '../envelope'
+import type { EnvelopeProgress } from '../envelope'
 import { audible, mixOf, type Patch } from '../patch'
+import { pulseHarmonic } from '../pulse'
+import { EnvelopeCurve } from './curve'
 
 /** Peak level of one note. Quiet enough that a chord doesn't overload the output. */
 export const PEAK = 0.2
@@ -41,6 +43,30 @@ function noiseFor(ctx: BaseAudioContext) {
   return buffer
 }
 
+/** How far the filter envelope moves the cutoff at 100%, in cents. That's four octaves. */
+export const ENVELOPE_SWEEP = 4800
+
+const PULSE_HARMONICS = 1024
+/** Web browsers scale their own square wave so its ripples stay within 1. This matches that. */
+const PULSE_LEVEL = 0.848
+const pulses = new WeakMap<BaseAudioContext, { width: number; wave: PeriodicWave }>()
+
+/** Browsers have no pulse wave, so this adds one up from sine waves. Only the latest is kept, for all notes to share. */
+function pulseFor(ctx: BaseAudioContext, width: number) {
+  const latest = pulses.get(ctx)
+  if (latest?.width === width) return latest.wave
+  const real = new Float32Array(PULSE_HARMONICS)
+  const imag = new Float32Array(PULSE_HARMONICS)
+  for (let n = 1; n < PULSE_HARMONICS; n++) {
+    const { sin, cos } = pulseHarmonic(n, width)
+    imag[n] = PULSE_LEVEL * sin
+    real[n] = PULSE_LEVEL * cos
+  }
+  const wave = new PeriodicWave(ctx, { real, imag, disableNormalization: true })
+  pulses.set(ctx, { width, wave })
+  return wave
+}
+
 /** One sounding note: oscillators and noise, then filter, then amplifier. */
 export class Voice {
   readonly #ctx: BaseAudioContext
@@ -59,11 +85,11 @@ export class Voice {
   readonly #dry: GainNode
   readonly #amp: GainNode
   readonly #start: number
-  readonly #attack: number
-  #envelope: Patch['envelope']
-  /** What the envelope does once the attack ends: curve `from` one level `to` another. */
-  #curve: { at: number; from: number; to: number; seconds: number }
-  #released = false
+  readonly #envelope: EnvelopeCurve
+  /** Only made while the advanced controls are on. The gain sets how far it moves the cutoff. */
+  #sweep: { source: ConstantSourceNode; curve: EnvelopeCurve; gain: GainNode } | undefined
+  /** The pulse width in use, or undefined for one of the browser's own waves. */
+  #width: number | undefined
 
   constructor(ctx: BaseAudioContext, { patch, frequency, time, output, modulation }: VoiceOptions) {
     const { oscillator, filter, envelope, bypass } = audible(patch)
@@ -71,10 +97,9 @@ export class Voice {
     this.#frequency = frequency
     this.#modulation = modulation
     this.#start = time
-    this.#attack = envelope.attack
-    this.#envelope = envelope
 
-    this.#oscillator = new OscillatorNode(ctx, { type: oscillator.waveform, frequency, detune: detune(oscillator) })
+    this.#oscillator = new OscillatorNode(ctx, { frequency, detune: detune(oscillator) })
+    this.#setWave(oscillator)
     this.#filter = new BiquadFilterNode(ctx, { type: filter.type, frequency: filter.cutoff, Q: filterQ(filter) })
     this.#amp = new GainNode(ctx, { gain: 0 })
     this.#wet = new GainNode(ctx, { gain: bypass.filter ? 0 : 1 })
@@ -83,17 +108,14 @@ export class Voice {
     this.#mix = new GainNode(ctx)
     this.#oscillator.connect(this.#first).connect(this.#mix)
     this.#addSources(patch, time)
+    this.#addSweep(patch, time)
     this.#mix.connect(this.#filter).connect(this.#wet).connect(this.#amp)
     this.#mix.connect(this.#dry).connect(this.#amp)
     this.#amp.connect(output)
     modulation.pitch.connect(this.#oscillator.detune)
     modulation.filter.connect(this.#filter.detune)
 
-    const attackEnd = time + envelope.attack
-    this.#curve = { at: attackEnd, from: 1, to: envelope.sustain, seconds: envelope.decay }
-    this.#amp.gain.setValueAtTime(0, time)
-    this.#amp.gain.linearRampToValueAtTime(PEAK, attackEnd)
-    this.#amp.gain.setTargetAtTime(PEAK * envelope.sustain, attackEnd, timeConstant(envelope.decay))
+    this.#envelope = new EnvelopeCurve(this.#amp.gain, { settings: envelope, time, peak: PEAK })
     this.#oscillator.start(time)
 
     this.#oscillator.addEventListener('ended', () => {
@@ -111,10 +133,10 @@ export class Voice {
 
   /** Applies changed settings to a held note. The attack it started with stays. */
   update(patch: Patch, time: number) {
-    const { oscillator, filter, envelope, bypass } = audible(patch)
+    const { oscillator, filter, filterEnvelope, envelope, bypass } = audible(patch)
     this.#wet.gain.setTargetAtTime(bypass.filter ? 0 : 1, time, SMOOTHING)
     this.#dry.gain.setTargetAtTime(bypass.filter ? 1 : 0, time, SMOOTHING)
-    this.#oscillator.type = oscillator.waveform
+    this.#setWave(oscillator)
     this.#oscillator.detune.setTargetAtTime(detune(oscillator), time, SMOOTHING)
     const mix = mixOf(patch)
     this.#first.gain.setTargetAtTime(mix.first, time, SMOOTHING)
@@ -128,17 +150,19 @@ export class Voice {
     this.#filter.type = filter.type
     this.#filter.frequency.setTargetAtTime(filter.cutoff, time, SMOOTHING)
     this.#filter.Q.setTargetAtTime(filterQ(filter), time, SMOOTHING)
-    if (envelope.sustain !== this.#envelope.sustain || envelope.decay !== this.#envelope.decay) {
-      this.#curveTo(envelope.sustain, envelope.decay, Math.max(time, this.#curve.at))
-    }
-    this.#envelope = envelope
+    this.#sweep?.gain.gain.setTargetAtTime(filterEnvelope.amount * ENVELOPE_SWEEP, time, SMOOTHING)
+    this.#sweep?.curve.update(filterEnvelope, time)
+    this.#addSweep(patch, time)
+    this.#envelope.update(envelope, time)
   }
 
-  release(time: number, seconds = this.#envelope.release) {
-    this.#released = true
-    this.#curveTo(0, seconds, time)
+  /** Lets the note fade, over its own release time or a given one. */
+  release(time: number, fade?: number) {
+    const seconds = this.#envelope.release(time, fade)
+    this.#sweep?.curve.release(time)
     // By twice the release time the curve is far too quiet for the cut to click.
-    for (const source of [this.#oscillator, this.#second?.source, this.#noise?.source]) source?.stop(time + seconds * 2)
+    const end = time + seconds * 2
+    for (const source of [this.#oscillator, this.#second?.source, this.#noise?.source, this.#sweep?.source]) source?.stop(end)
   }
 
   /** Seconds since the note began. */
@@ -147,17 +171,31 @@ export class Voice {
   }
 
   progress(time: number): EnvelopeProgress {
-    const { at, seconds } = this.#curve
-    const level = this.#levelAt(time)
-    if (time < at) return { stage: 'attack', through: level, level }
-    return { stage: this.#released ? 'release' : 'decay', through: Math.min(1, (time - at) / seconds), level }
+    return this.#envelope.progress(time)
   }
 
-  /** The envelope's level, 0 to 1. Worked out here because browsers can't report it reliably. */
-  #levelAt(time: number) {
-    const { at, from, to, seconds } = this.#curve
-    if (time < at) return Math.min(1, Math.max(0, time - this.#start) / this.#attack)
-    return curveLevel(from, to, time - at, seconds)
+  filterProgress(time: number): EnvelopeProgress | undefined {
+    return this.#sweep?.curve.progress(time)
+  }
+
+  #setWave({ waveform, width }: Patch['oscillator']) {
+    const pulse = waveform === 'square' && width !== 0.5 ? width : undefined
+    if (pulse === undefined) this.#oscillator.type = waveform
+    // Changing wave has a cost, so not for every other setting that moves.
+    else if (pulse !== this.#width) this.#oscillator.setPeriodicWave(pulseFor(this.#ctx, pulse))
+    this.#width = pulse
+  }
+
+  #addSweep(patch: Patch, time: number) {
+    if (this.#sweep || !patch.advanced) return
+    const late = time > this.#start
+    const cents = patch.filterEnvelope.amount * ENVELOPE_SWEEP
+    const source = new ConstantSourceNode(this.#ctx, { offset: 0 })
+    const gain = new GainNode(this.#ctx, { gain: late ? 0 : cents })
+    if (late) gain.gain.setTargetAtTime(cents, time, SMOOTHING)
+    source.connect(gain).connect(this.#filter.detune)
+    source.start(time)
+    this.#sweep = { source, gain, curve: new EnvelopeCurve(source.offset, { settings: patch.filterEnvelope, time, settled: late }) }
   }
 
   /** Starts the second oscillator and the noise if they're wanted and not already running. */
@@ -189,16 +227,5 @@ export class Voice {
       source.start(time, Math.floor(Math.random() * buffer.length) / buffer.sampleRate)
       this.#noise = { source, gain }
     }
-  }
-
-  #curveTo(to: number, seconds: number, at: number) {
-    const from = this.#levelAt(at)
-    const { gain } = this.#amp
-    gain.cancelScheduledValues(at)
-    // Cancelling also removes an attack still in progress, so draw it again up to here.
-    if (at <= this.#curve.at) gain.linearRampToValueAtTime(PEAK * from, at)
-    else gain.setValueAtTime(PEAK * from, at)
-    this.#curve = { at, from, to, seconds }
-    gain.setTargetAtTime(PEAK * to, at, timeConstant(seconds))
   }
 }

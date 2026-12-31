@@ -39,6 +39,6 @@ export const PRESETS = Object.fromEntries(
 /** The preset these settings came from, until something you can hear changes, other than volume or a bypass. */
 export const presetOf = (patch: Patch) =>
   PRESET_NAMES.find((name) => {
-    const { bypass, volume, advanced, second, noise } = patch
-    return JSON.stringify(merge(PRESETS[name], { bypass, volume, advanced, ...(!advanced && { second, noise }) })) === JSON.stringify(patch)
+    const { bypass, volume, advanced, second, noise, filterEnvelope, oscillator } = patch
+    return JSON.stringify(merge(PRESETS[name], { bypass, volume, advanced, ...(!advanced && { second, noise, filterEnvelope, oscillator: { width: oscillator.width } }) })) === JSON.stringify(patch)
   })

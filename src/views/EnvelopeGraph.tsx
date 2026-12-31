@@ -1,26 +1,34 @@
 import { useRef, type PointerEvent } from 'react'
-import { audible, type Patch } from '../patch'
+import type { Readings } from '../audio/engine'
+import type { EnvelopeProgress } from '../envelope'
+import type { Patch } from '../patch'
 import { drag, handles, HEIGHT, outline, position, type Handle } from './envelopeShape'
 import { Screen, useLive, type ViewProps } from './Screen'
 
 interface Props extends ViewProps {
+  caption: string
+  label: string
+  envelope: Patch['envelope']
+  /** Finds how far the latest note has got through this envelope. */
+  progress(live: NonNullable<Readings['live']>): EnvelopeProgress | undefined
+  /** Whether to leave the handles out, because the envelope isn't in use. */
+  fixed?: boolean
   onGrab(handle: Handle): void
   onChange(change: Partial<Patch['envelope']>): void
 }
 
 /** The handles are a shortcut for mouse and touch. The sliders do the same job for everyone else. */
-export function EnvelopeGraph({ onGrab, onChange, ...props }: Props) {
-  const { envelope } = audible(props.patch)
-  const bypassed = props.patch.bypass.amplifier
+export function EnvelopeGraph({ caption, label, envelope, progress, fixed, onGrab, onChange, ...props }: Props) {
   const dot = useRef<SVGCircleElement>(null)
   /** How far from the handle's centre it was grabbed, so it doesn't jump. */
   const grab = useRef({ x: 0, y: 0 })
 
   useLive(props, ({ live }) => {
     if (!dot.current) return
-    dot.current.style.display = live?.envelope ? '' : 'none'
-    if (!live?.envelope) return
-    const { x, y } = position(envelope, live.envelope)
+    const now = live && progress(live)
+    dot.current.style.display = now ? '' : 'none'
+    if (!now) return
+    const { x, y } = position(envelope, now)
     dot.current.setAttribute('cx', x.toFixed(1))
     dot.current.setAttribute('cy', y.toFixed(1))
   })
@@ -32,10 +40,10 @@ export function EnvelopeGraph({ onGrab, onChange, ...props }: Props) {
 
   const shape = outline(envelope)
   return (
-    <Screen caption="Volume over the life of a note" label="Volume envelope" height={HEIGHT}>
+    <Screen caption={caption} label={label} height={HEIGHT}>
       <path className="fill" d={`${shape}Z`} />
       <path d={shape} />
-      {!bypassed && (Object.entries(handles(envelope)) as [Handle, { x: number; y: number }][]).map(([handle, { x, y }]) => (
+      {!fixed && (Object.entries(handles(envelope)) as [Handle, { x: number; y: number }][]).map(([handle, { x, y }]) => (
         <g
           key={handle}
           className="handle"
