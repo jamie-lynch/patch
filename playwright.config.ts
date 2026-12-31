@@ -15,6 +15,7 @@ const engines = {
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env.CI,
+  use: { actionTimeout: 5000 },
   projects: Object.entries(engines).flatMap(([name, { desktop, phone }]) => [
     { name: `${name}-app`, testMatch: ['app.spec.ts', 'accessibility.spec.ts'], use: { ...desktop, ...built } },
     { name: `${name}-audio`, testMatch: 'audio.spec.ts', use: { ...desktop, ...dev } },

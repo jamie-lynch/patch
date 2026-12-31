@@ -18,6 +18,8 @@ body {
 main { max-width: 1200px; margin: auto; padding: clamp(20px, 4vw, 48px) 16px; }
 h1 { margin: 0; color: #fff; font-size: clamp(38px, 6vw, 56px); font-weight: 800; line-height: 1; }
 h2 { margin: 0; font-size: 18px; }
+.title { display: flex; justify-content: space-between; align-items: center; }
+.title button { min-height: 44px; padding: 6px 18px; background: #fff; border: 0; border-radius: 8px; }
 .intro { margin: 10px 0 24px; color: #fff; font-size: 17px; }
 
 button { touch-action: manipulation; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
@@ -99,7 +101,30 @@ input[type='range'] { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0;
 .guide button { min-height: 44px; padding: 6px 14px; background: transparent; border: 1.5px solid var(--ink); border-radius: 8px; }
 .guide .try { display: flex; gap: 9px; align-items: center; background: var(--ink); color: #fff; text-align: left; }
 .guide .try svg { flex: none; width: 12px; fill: currentColor; }
-.guide .fold { display: none; }
+.guide .fold, .lesson .fold { display: none; }
+
+/* Lessons take the place of the presets, so they're next to the controls they talk about. */
+.lesson, .lessons { grid-column: 1 / -1; padding: 16px; background: var(--yellow); border-radius: 10px; }
+.lesson button, .lessons button { min-height: 44px; padding: 6px 16px; background: transparent; border: 1.5px solid var(--ink); border-radius: 8px; }
+.lesson .try, .lessons .try { background: var(--ink); color: #fff; }
+.lesson h2, .lessons h2 { font-size: 21px; outline: none; }
+.lesson { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; }
+.lesson header { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+.lesson header p { flex: 1; margin: 0; font-weight: 600; }
+.lesson header span { margin-left: 8px; font-weight: 400; white-space: nowrap; }
+.lesson .reading p { margin: 6px 0 12px; }
+.lesson .task { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 148px; padding: 14px; background: #fff; border-radius: 8px; }
+.lesson .task p { margin: 0; }
+.lesson .actions { display: flex; gap: 8px; }
+.beside { display: none; }
+.learning .lfo { grid-column: 1 / -1; }
+
+.lessons { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+.lessons ol { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.lessons li { padding: 14px; background: #fff; border-radius: 8px; }
+.lessons h3 { margin: 0; font-size: 17px; }
+.lessons p { margin: 6px 0 12px; }
+.finished { margin-left: 12px; font-weight: 600; }
 
 .piano {
   --whites: 10;
@@ -174,6 +199,8 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   /* Two screens in one panel sit side by side. */
   .path .panel.current { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
   .path .panel > :not(.screen), .path .screen:only-of-type { grid-column: 1 / -1; }
+  .beside { display: contents; }
+  .path .panel:has(> .beside) .screen { grid-column: auto; }
   .lfo { grid-template-columns: 1fr; }
   input[type='range'] { height: 44px; }
 
@@ -186,6 +213,21 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   .guide.closed { padding-bottom: 4px; }
   .guide.closed .body { display: none; }
 
+  /* The lesson docks in the same place. Using a control folds it down to the task. */
+  .lesson { position: sticky; bottom: 130px; z-index: 3; order: 1; grid-template-columns: 1fr; gap: 6px; padding: 6px 10px 8px; border-radius: 10px 10px 0 0; margin-bottom: -10px; font-size: 14px; line-height: 1.35; }
+  .lesson .fold { display: block; }
+  .lesson header button { padding: 0 6px; border: 0; text-decoration: underline; }
+  .lesson header p { overflow: hidden; }
+  .lesson header span { display: block; margin: 0; }
+  .lesson h2 { font-size: 17px; }
+  .lesson .reading p { margin: 2px 0 6px; }
+  .lesson .task { min-height: 0; flex-direction: row; align-items: center; padding: 8px 10px; }
+  .lesson .task .actions { flex: none; flex-direction: column-reverse; }
+  .lesson .task button { padding: 6px 12px; }
+  .lesson.folded .reading { display: none; }
+  .learning .piano { order: 2; }
+  .learning .keyboard-octave { order: 3; }
+
   .piano { position: sticky; bottom: 0; z-index: 3; height: 132px; }
 }
 @media (max-width: 600px) {
@@ -196,7 +238,8 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
 @media (max-height: 500px) {
   html { scroll-padding-bottom: 130px; }
   .screen svg { max-height: 110px; }
-  .guide { position: static; margin: 0; border-radius: 10px; }
+  .guide, .lesson { position: static; margin: 0; border-radius: 10px; }
+  .lesson { order: 0; }
   .piano { height: 110px; }
 }
 @media (hover: none) and (pointer: coarse) {

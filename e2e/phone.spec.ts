@@ -66,3 +66,28 @@ test('shares a link', async ({ page }) => {
   await page.getByRole('button', { name: 'Share' }).tap()
   await expect.poll(() => page.evaluate(() => (window as unknown as { shared?: string }).shared)).toContain('#v=1&wave=')
 })
+
+test('a lesson leaves room for the control it asks for', async ({ page }) => {
+  await page.getByRole('button', { name: 'Take the first lesson' }).tap()
+  await page.getByRole('button', { name: 'Skip' }).tap()
+  await page.getByRole('button', { name: 'Hide' }).tap()
+  const octave = page.getByRole('slider', { name: 'Octave' })
+  const { width, height } = (await octave.boundingBox())!
+  await octave.tap({ position: { x: width * 0.75, y: height / 2 } })
+  await expect(octave).toHaveValue('3')
+  await expect(page.getByText('Move Octave above 0')).toBeInViewport({ ratio: 1 })
+  const [slider, lesson] = [(await octave.boundingBox())!, (await page.locator('.lesson').boundingBox())!]
+  expect(slider.y + slider.height).toBeLessThanOrEqual(lesson.y + 1)
+  await page.getByRole('button', { name: 'E4', exact: true }).tap({ position: { x: 20, y: 110 } })
+  await expect(page.getByText('Done.')).toBeVisible()
+})
+
+test('the harmonics lesson shows the frequencies next to the waveforms', async ({ page }) => {
+  await page.getByRole('button', { name: 'Lessons' }).tap()
+  await page.getByRole('button', { name: 'Start: Why does a square' }).tap()
+  await page.getByRole('button', { name: 'Skip' }).tap()
+  await page.getByRole('button', { name: 'Saw', exact: true }).tap()
+  await expect(page.getByRole('img', { name: 'Live strength of each frequency' })).toBeInViewport({ ratio: 1 })
+  const skip = page.getByRole('button', { name: 'Skip' })
+  expect(await skip.evaluate((b) => b.scrollWidth <= b.clientWidth)).toBe(true)
+})

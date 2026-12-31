@@ -17,5 +17,11 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 900 }], ['pho
     await page.getByRole('button', { name: 'Bypass Filter' }).click()
     await page.keyboard.down('a')
     expect(await problems(page), 'with a stage bypassed and a note playing').toEqual([])
+    await page.keyboard.up('a')
+
+    await page.getByRole('button', { name: 'Lessons' }).click()
+    expect(await problems(page), 'with the lesson list open').toEqual([])
+    await page.getByRole('button', { name: 'Start: What is' }).click()
+    expect(await problems(page), 'in a lesson').toEqual([])
   })
 }

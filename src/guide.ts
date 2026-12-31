@@ -18,7 +18,7 @@ export interface Demo {
   stages?: Stage[]
 }
 
-export interface Lesson {
+export interface Explanation {
   title: string
   what: string
   listen: string
@@ -29,7 +29,7 @@ const FILTER_ON = { bypass: { filter: false } } satisfies Change
 const AMP_ON = { bypass: { amplifier: false } } satisfies Change
 const LFO_ON = { bypass: { lfo: false } } satisfies Change
 
-const PRESET_LESSONS: Record<`preset-${PresetName}`, Lesson> = {
+const PRESET_EXPLANATIONS: Record<`preset-${PresetName}`, Explanation> = {
   'preset-Classic': {
     title: 'Classic',
     what: 'A saw wave with some of its brightness filtered off. Most synth sounds start somewhere like this.',
@@ -68,7 +68,7 @@ const PRESET_LESSONS: Record<`preset-${PresetName}`, Lesson> = {
   },
 }
 
-export const LESSONS = {
+export const EXPLANATIONS = {
   start: {
     title: 'How a synth works',
     what: 'The oscillator makes a raw wave, the filter takes parts of it away, and the amplifier shapes its volume.',
@@ -241,7 +241,7 @@ export const LESSONS = {
       restore: true,
     },
   },
-  ...PRESET_LESSONS,
-} satisfies Record<string, Lesson>
+  ...PRESET_EXPLANATIONS,
+} satisfies Record<string, Explanation>
 
-export type Topic = keyof typeof LESSONS
+export type Topic = keyof typeof EXPLANATIONS

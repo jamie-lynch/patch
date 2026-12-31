@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Choice, Panel, Slider } from './controls'
+import { LessonList, LessonPanel } from './LessonPanel'
+import { LESSON_IDS, type LessonId } from './lessons'
 import { fromHash } from './link'
 import { firstNote, MAX_OCTAVE, MIN_OCTAVE, noteName, OCTAVE_DOWN, OCTAVE_UP } from './notes'
 import { Explained, Guide, GuideContext } from './Guide'
@@ -11,6 +13,7 @@ import { RANGES } from './range'
 import { Share } from './Share'
 import { useDemo } from './useDemo'
 import { useKeyLabels } from './useKeyLabels'
+import { useLesson } from './useLesson'
 import { useSynth } from './useSynth'
 import { EnvelopeGraph } from './views/EnvelopeGraph'
 import { FilterCurveScreen, FilterWaveScreen, LfoScreen, OscillatorScreen, ScopeScreen, SpectrumScreen } from './views/screens'
@@ -70,13 +73,39 @@ export function App() {
   const { oscillator, filter, envelope, lfo, bypass } = patch
   const view = { engine, patch, playing: held.size > 0 }
 
+  // Notes from examples don't count towards a lesson's task.
+  const playing = [...held.keys()].some((id) => !id.startsWith('demo'))
+  const lesson = useLesson({ patch, setPatch, setStage, playing })
+  const { current } = lesson
+  const [listing, setListing] = useState(false)
+  const [folded, setFolded] = useState(false)
+  const lessonsButton = useRef<HTMLButtonElement>(null)
+  const learning = !!current
+  const wasLearning = useRef(false)
+  useEffect(() => {
+    // The panel that had focus has gone, so put it back where lessons begin.
+    if (wasLearning.current && !learning && !listing) lessonsButton.current?.focus()
+    wasLearning.current = learning
+  }, [learning, listing])
+  const startLesson = (id: LessonId) => {
+    demo.stop()
+    setListing(false)
+    setFolded(false)
+    lesson.start(id)
+  }
+
   const { stop } = demo
+  const leaveLesson = useRef(lesson.leave)
+  useEffect(() => {
+    leaveLesson.current = lesson.leave
+  })
   useEffect(() => {
     // Opening another link in the same tab changes the address without reloading the page.
     const open = () => {
       const shared = fromHash(location.hash)
       if (!shared) return
       stop()
+      leaveLesson.current(false)
       setPatch((now) => ({ ...shared, volume: now.volume }))
       setTopic('shared')
     }
@@ -108,21 +137,70 @@ export function App() {
     demo.play({ steps, chord: sustained, hold: sustained || name === 'Wobble' ? 1.8 : 0.7 }, firstNote(octave))
   }
 
+  // During a lesson the marked control is the one the task needs, not the last one touched.
+  const guide = {
+    topic: current ? current.step.task.control : topic,
+    setTopic(next: Topic) {
+      setTopic(next)
+      setFolded(true)
+    },
+  }
+
   return (
-    <GuideContext value={{ topic, setTopic }}>
+    <GuideContext value={guide}>
       <main>
-        <h1>patch</h1>
+        <div className="title">
+          <h1>patch</h1>
+          {!current && (
+            <button type="button" ref={lessonsButton} aria-expanded={listing} onClick={() => setListing(!listing)}>
+              Lessons
+            </button>
+          )}
+        </div>
         <p className="intro">
           A synthesiser that shows you how it works. Play the keys, then change the sound as it travels from the
           oscillator to the output.
         </p>
 
-        <div className="synth">
-          <div className="presets">
-            <h2>Presets</h2>
-            <Choice label="Presets" options={PRESET_LABELS} value={presetOf(patch)} onChange={choosePreset} />
-            <Share patch={patch} />
-          </div>
+        <div className={current ? 'synth learning' : 'synth'}>
+          {current ? (
+            <LessonPanel
+              key={current.lesson.title}
+              current={current}
+              folded={folded}
+              setFolded={setFolded}
+              onTry={(example) => demo.play(example, firstNote(octave))}
+              onNext={() => {
+                demo.stop()
+                setFolded(false)
+                if (!current.next()) setListing(true)
+              }}
+              onBack={() => {
+                demo.stop()
+                setFolded(false)
+                current.back?.()
+              }}
+              onLeave={() => {
+                demo.stop()
+                lesson.leave()
+              }}
+            />
+          ) : listing ? (
+            <LessonList
+              finished={lesson.finished}
+              onStart={startLesson}
+              onClose={() => {
+                setListing(false)
+                lessonsButton.current?.focus()
+              }}
+            />
+          ) : (
+            <div className="presets">
+              <h2>Presets</h2>
+              <Choice label="Presets" options={PRESET_LABELS} value={presetOf(patch)} onChange={choosePreset} />
+              <Share patch={patch} />
+            </div>
+          )}
 
           {/* Phones show one panel at a time. Wider screens show them all and hide this. */}
           <div className="stages">
@@ -141,6 +219,11 @@ export function App() {
           <div className="path">
             <Panel title="Oscillator" current={stage === 'oscillator'}>
               <OscillatorScreen {...view} />
+              {current?.step.frequencies && (
+                <div className="beside">
+                  <SpectrumScreen {...view} />
+                </div>
+              )}
               <Explained topic="waveform">
                 <Choice label="Waveform" options={WAVES} value={oscillator.waveform} onChange={set('oscillator', 'waveform')} />
               </Explained>
@@ -163,7 +246,7 @@ export function App() {
             <Panel title="Amplifier" current={stage === 'amplifier'} bypass={bypassing('amplifier', 'bypassAmplifier')}>
               <EnvelopeGraph
                 {...view}
-                onGrab={(handle) => setTopic(handle === 'decay' ? 'sustain' : handle)}
+                onGrab={(handle) => guide.setTopic(handle === 'decay' ? 'sustain' : handle)}
                 onChange={(change) => edit({ envelope: change })}
               />
               <p>Shapes the volume over the life of each note. Drag the dots, or use the sliders.</p>
@@ -198,7 +281,14 @@ export function App() {
             <Slider label="Depth" topic="depth" range={RANGES.depth} value={lfo.depth} onChange={set('lfo', 'depth')} />
           </Panel>
 
-          <Guide topic={topic} onTry={(lesson) => demo.play(lesson, firstNote(octave))} undo={demo.undo} />
+          {!current && (
+            <Guide
+              topic={topic}
+              onTry={(example) => demo.play(example, firstNote(octave))}
+              undo={demo.undo}
+              onFirstLesson={() => startLesson(LESSON_IDS[0]!)}
+            />
+          )}
 
           <Piano octave={octave} held={held} noteOn={noteOn} noteOff={noteOff} label={label} />
 

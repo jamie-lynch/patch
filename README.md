@@ -24,6 +24,7 @@ npm run build   # type check and build into dist/
 - `src/patch.ts`: the patch, one object holding every setting
 - `src/range.ts`: the limits, slider curve and display format of each setting
 - `src/presets.ts`: the built-in sounds
+- `src/lessons.ts`: the lessons. Each step has a starting sound, a task and a check that it's done
 - `src/guide.ts`: the explanation and example for every control and preset
 - `src/link.ts`: turns a patch into a shareable link and back
 - `src/audio/`: plain TypeScript on the Web Audio API, with no React
@@ -48,6 +49,6 @@ Every push to `main` runs the checks, then publishes to GitHub Pages.
 5. **Polish:** phone layout, accessibility and browser testing (done)
 6. **Version 2**
    - Shareable links (done)
-   - Lessons
+   - Lessons (two of six done)
    - Match-the-sound challenges
    - A richer engine: second oscillator, noise, pulse width and a filter envelope

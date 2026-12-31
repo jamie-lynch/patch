@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LESSONS, type Lesson } from './guide'
+import { EXPLANATIONS, type Explanation } from './guide'
 import { audible, DEFAULT_PATCH, merge, type Patch } from './patch'
 import { presetOf, PRESET_NAMES, PRESETS } from './presets'
 import { RANGES, toPosition, toValue, type Range } from './range'
@@ -25,8 +25,8 @@ describe('presets', () => {
   })
 })
 
-describe('lessons', () => {
-  it.each(Object.entries(LESSONS) as [string, Lesson][])('%s has a demo that changes something', (_, { tryThis }) => {
+describe('explanations', () => {
+  it.each(Object.entries(EXPLANATIONS) as [string, Explanation][])('%s has a demo that changes something', (_, { tryThis }) => {
     for (const preset of Object.values(PRESETS)) {
       const patches = tryThis.steps.map((step) => merge(preset, step))
       patches.forEach(expectInRange)

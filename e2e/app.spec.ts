@@ -260,3 +260,61 @@ test('offers the link to copy by hand if the browser refuses', async ({ page }) 
   await page.keyboard.press('a')
   await expect(page.locator(on)).toHaveCount(0)
 })
+
+test('the first lesson runs from start to finish', async ({ page }) => {
+  const cutoff = page.getByRole('slider', { name: 'Cutoff' })
+  await cutoff.fill('77')
+  const own = await cutoff.inputValue()
+  await page.getByRole('button', { name: 'Lessons' }).click()
+  await page.getByRole('button', { name: 'Start: What is a sound wave?' }).click()
+  await expect(page.getByRole('heading', { name: 'Sound is movement' })).toBeFocused()
+
+  const play = async () => {
+    await page.keyboard.down('d')
+    await expect(page.getByText('Done.')).toBeVisible()
+    await page.keyboard.up('d')
+    await expect(page.getByText('Done.')).toBeVisible()
+  }
+  await play()
+  await page.getByRole('button', { name: 'Next' }).click()
+
+  // Playing without making the change isn't enough.
+  await expect(page.getByRole('heading', { name: 'Faster waves sound higher' })).toBeVisible()
+  await page.keyboard.press('d')
+  await expect(page.getByText('Your turn.')).toBeVisible()
+  await page.getByRole('slider', { name: 'Octave' }).fill('3')
+  await play()
+  await page.getByRole('button', { name: 'Next' }).click()
+
+  // Each step starts from its own sound.
+  await expect(page.getByRole('slider', { name: 'Octave' })).toHaveValue('2')
+  await page.getByRole('slider', { name: 'Volume' }).fill('20')
+  await play()
+  await page.getByRole('button', { name: 'Next' }).click()
+  await page.getByRole('button', { name: 'Triangle' }).click()
+  await play()
+  await page.getByRole('button', { name: 'Finish' }).click()
+
+  await expect(page.getByText('Finished')).toBeVisible()
+  await expect(cutoff).toHaveValue(own)
+  await page.reload()
+  await page.getByRole('button', { name: 'Lessons' }).click()
+  await expect(page.getByText('Finished')).toHaveCount(1)
+})
+
+test('examples in a lesson don\'t complete its task', async ({ page }) => {
+  await page.getByRole('button', { name: 'Lessons' }).click()
+  await page.getByRole('button', { name: 'Start: Why does a square' }).click()
+  await page.getByRole('button', { name: 'Skip' }).click()
+  await page.getByRole('button', { name: 'Skip' }).click()
+  await page.getByRole('button', { name: 'Compare saw and square' }).click()
+  await expect(page.getByRole('button', { name: 'Square', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator(on)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Saw', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByText('Your turn.')).toBeVisible()
+  await page.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'A saw is many sines at once' })).toBeVisible()
+  await page.getByRole('button', { name: 'Leave lesson' }).click()
+  await expect(page.getByRole('button', { name: 'Lessons' })).toBeFocused()
+  await expect(page.getByRole('group', { name: 'Presets' }).getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
+})
