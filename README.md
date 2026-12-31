@@ -1,7 +1,10 @@
 # Patch
 
-A synthesiser that shows you how it works. It runs in the browser and will live at
-[patch.jamielynch.co.uk](https://patch.jamielynch.co.uk).
+A synthesiser that shows you how it works. It runs in the browser, with nothing to install.
+
+**Try it: [patch.jamielynch.co.uk](https://patch.jamielynch.co.uk)**
+
+![The synthesiser playing the Wobble preset, with a live screen at each stage from oscillator to output](docs/screenshot.png)
 
 Play it with the on-screen keys, or the `A` to `;` rows of your keyboard. `Z` and `X` change octave.
 
@@ -55,3 +58,7 @@ Every push to `main` runs the checks, then publishes to GitHub Pages.
    - Match-the-sound challenges (done)
    - A richer engine, behind an Advanced switch: second oscillator, noise, pulse width and a
      filter envelope (done)
+
+## Licence
+
+[MIT](LICENSE)
