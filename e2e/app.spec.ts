@@ -318,3 +318,23 @@ test('examples in a lesson don\'t complete its task', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Lessons' })).toBeFocused()
   await expect(page.getByRole('group', { name: 'Presets' }).getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('the bass lesson gives hints and lets you keep your sound', async ({ page }) => {
+  await page.getByRole('button', { name: 'Lessons' }).click()
+  await page.getByRole('button', { name: 'Start: Build a bass' }).click()
+  await expect(page.locator('.explained.current')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Hint' }).click()
+  await expect(page.getByText('goes down as far as -2')).toBeVisible()
+  await expect(page.locator('.explained.current')).toContainText('Octave')
+
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Skip' }).click()
+  const resonance = page.getByRole('slider', { name: 'Resonance' })
+  await resonance.fill('24')
+  await page.keyboard.down('a')
+  await expect(page.getByText('Done.')).toBeVisible()
+  await page.keyboard.up('a')
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await expect(page.getByText('Finished')).toBeVisible()
+  await expect(resonance).toHaveValue('24')
+  await expect(page.getByRole('slider', { name: 'Octave' })).toHaveValue('0')
+})

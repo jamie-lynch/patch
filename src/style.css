@@ -115,12 +115,14 @@ input[type='range'] { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0;
 .lesson .reading p { margin: 6px 0 12px; }
 .lesson .task { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 148px; padding: 14px; background: #fff; border-radius: 8px; }
 .lesson .task p { margin: 0; }
+/* Set apart from the task, but read out with it. */
+.lesson .hint { display: block; margin-top: 6px; padding: 6px 10px; background: #ffe694; border-radius: 6px; }
 .lesson .actions { display: flex; gap: 8px; }
 .beside { display: none; }
 .learning .lfo { grid-column: 1 / -1; }
 
 .lessons { display: grid; grid-template-columns: 1fr auto; align-items: center; }
-.lessons ol { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
+.lessons ol { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; }
 .lessons li { padding: 14px; background: #fff; border-radius: 8px; }
 .lessons h3 { margin: 0; font-size: 17px; }
 .lessons p { margin: 6px 0 12px; }
@@ -167,6 +169,11 @@ input[type='range'] { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0;
 .keyboard-octave button:disabled { opacity: 0.45; cursor: default; }
 kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px; font: inherit; font-size: 13px; }
 
+/* Keeps the instructions in view while you scroll to a control lower down. */
+@media (min-width: 601px) and (min-height: 700px) {
+  html:has(.lesson) { scroll-padding-top: 290px; }
+  .lesson { position: sticky; top: 8px; z-index: 3; box-shadow: 0 0 0 8px var(--case); }
+}
 @media (max-width: 900px) {
   .path { grid-template-columns: repeat(2, 1fr); }
   .path .panel:nth-child(2)::after { display: none; }
@@ -202,6 +209,8 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   .beside { display: contents; }
   .path .panel:has(> .beside) .screen { grid-column: auto; }
   .lfo { grid-template-columns: 1fr; }
+  .lfo:has(> .beside) { grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .lfo:has(> .beside) > :not(.screen, .beside) { grid-column: 1 / -1; }
   input[type='range'] { height: 44px; }
 
   /* Docked above the piano, so it's in view whichever control you touch. */

@@ -139,7 +139,7 @@ export function App() {
 
   // During a lesson the marked control is the one the task needs, not the last one touched.
   const guide = {
-    topic: current ? current.step.task.control : topic,
+    topic: current ? current.control : topic,
     setTopic(next: Topic) {
       setTopic(next)
       setFolded(true)
@@ -219,7 +219,7 @@ export function App() {
           <div className="path">
             <Panel title="Oscillator" current={stage === 'oscillator'}>
               <OscillatorScreen {...view} />
-              {current?.step.frequencies && (
+              {current?.step.alsoShow === 'frequencies' && (
                 <div className="beside">
                   <SpectrumScreen {...view} />
                 </div>
@@ -271,6 +271,11 @@ export function App() {
 
           <Panel title="LFO" current={stage === 'lfo'} className="lfo" bypass={bypassing('lfo', 'bypassLfo')}>
             <LfoScreen {...view} />
+            {current?.step.alsoShow === 'filter' && (
+              <div className="beside">
+                <FilterCurveScreen {...view} />
+              </div>
+            )}
             <div>
               <Explained topic="lfoTarget">
                 <Choice label="LFO target" options={TARGETS} value={lfo.target} onChange={set('lfo', 'target')} />

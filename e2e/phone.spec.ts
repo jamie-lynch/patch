@@ -91,3 +91,26 @@ test('the harmonics lesson shows the frequencies next to the waveforms', async (
   const skip = page.getByRole('button', { name: 'Skip' })
   expect(await skip.evaluate((b) => b.scrollWidth <= b.clientWidth)).toBe(true)
 })
+
+test('the LFO lesson shows the filter curve it talks about', async ({ page }) => {
+  await page.getByRole('button', { name: 'Lessons' }).tap()
+  await page.getByRole('button', { name: 'Start: Bringing it to life' }).tap()
+  await page.getByRole('button', { name: 'Skip' }).tap()
+  await page.getByRole('group', { name: 'LFO target' }).getByRole('button', { name: 'Filter' }).tap()
+  await expect(page.getByRole('group', { name: 'LFO target' }).getByRole('button', { name: 'Filter' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('img', { name: /lets through/ })).toBeInViewport({ ratio: 1 })
+})
+
+test('folding the guide never makes a tap miss', async ({ page }) => {
+  await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'LFO' }).tap()
+  for (const name of ['Volume', 'Filter', 'Pitch']) {
+    // At the very bottom, folding shortens the page and so moves everything on it.
+    await page.getByRole('button', { name: 'Explain' }).tap()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const button = page.getByRole('group', { name: 'LFO target' }).getByRole('button', { name })
+    await button.tap()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('slider', { name: 'Rate' }).tap()
+    await expect(page.getByRole('heading', { name: 'LFO rate' })).toBeVisible()
+  }
+})

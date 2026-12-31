@@ -3,6 +3,9 @@ import type { Demo } from './guide'
 import { LESSON_IDS, LESSONS, type LessonId } from './lessons'
 import type { CurrentLesson } from './useLesson'
 
+/** Matches the phone layout in style.css. */
+const PHONE = '(max-width: 600px), (max-height: 500px)'
+
 /** Moves focus to a panel's heading when it opens, so keyboard and screen reader users land there. */
 function useFocusOnOpen() {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -59,10 +62,15 @@ interface Props {
 
 export function LessonPanel({ current, folded, setFolded, onTry, onNext, onBack, onLeave }: Props) {
   const heading = useFocusOnOpen()
-  const { lesson, step, number, done, back } = current
+  const { lesson, step, number, done, back, hint } = current
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    // Phones show each step from the top of its panel, wherever the last one was scrolled to.
+    if (matchMedia(PHONE).matches) panel.current?.parentElement?.scrollIntoView()
+  }, [number])
   const last = number === lesson.steps.length
   return (
-    <section className={folded ? 'lesson folded' : 'lesson'} aria-labelledby="lesson-title">
+    <section ref={panel} className={folded ? 'lesson folded' : 'lesson'} aria-labelledby="lesson-title">
       <header>
         <p>
           {lesson.title} <span>Step {number} of {lesson.steps.length}</span>
@@ -88,11 +96,17 @@ export function LessonPanel({ current, folded, setFolded, onTry, onNext, onBack,
       <div className={done ? 'task done' : 'task'}>
         <p aria-live="polite">
           <strong>{done ? 'Done.' : 'Your turn.'}</strong> {done ? step.result : step.task.text}
+          {hint?.shown && <span className="hint">{step.task.hint?.text}</span>}
         </p>
         <div className="actions">
           {back && (
             <button type="button" onClick={onBack}>
               Back
+            </button>
+          )}
+          {hint && !hint.shown && (
+            <button type="button" onClick={hint.show}>
+              Hint
             </button>
           )}
           <button type="button" className={done ? 'try' : ''} onClick={onNext}>

@@ -49,6 +49,6 @@ Every push to `main` runs the checks, then publishes to GitHub Pages.
 5. **Polish:** phone layout, accessibility and browser testing (done)
 6. **Version 2**
    - Shareable links (done)
-   - Lessons (two of six done)
+   - Lessons (done)
    - Match-the-sound challenges
    - A richer engine: second oscillator, noise, pulse width and a filter envelope

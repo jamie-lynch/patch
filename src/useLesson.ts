@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Stage } from './guide'
-import { LESSONS, type Lesson, type LessonId } from './lessons'
-import { merge, type Patch } from './patch'
+import { LESSONS, startingSound, type Lesson, type LessonId } from './lessons'
+import type { Patch } from './patch'
 
 const STORE = 'patch-lessons'
 
@@ -19,6 +19,7 @@ interface Progress {
   id: LessonId
   step: number
   done: boolean
+  hinted: boolean
   /** The sound when this step began. */
   atStart: Patch
   /** The learner's own sound, to give back afterwards. */
@@ -47,10 +48,10 @@ export function useLesson({ patch, setPatch, setStage, playing }: Options) {
 
   const enter = (id: LessonId, index: number, before: Patch) => {
     const next = (LESSONS[id] as Lesson).steps[index]!
-    const atStart = merge(patch, next.setup)
+    const atStart = startingSound(next, patch)
     setPatch(atStart)
     setStage(next.stage)
-    setProgress({ id, step: index, done: false, atStart, before })
+    setProgress({ id, step: index, done: false, hinted: false, atStart, before })
   }
 
   /** Ends the lesson. The learner gets their own sound back, unless something else replaced it. */
@@ -68,6 +69,9 @@ export function useLesson({ patch, setPatch, setStage, playing }: Options) {
       step,
       number: progress.step + 1,
       done,
+      hint: step.task.hint && !done ? { shown: progress.hinted, show: () => setProgress({ ...progress, hinted: true }) } : undefined,
+      /** The control to mark: the one the task names, or the one a hint gives away. */
+      control: step.task.control ?? (progress.hinted ? step.task.hint?.control : undefined),
       back: progress.step > 0 ? () => enter(progress.id, progress.step - 1, progress.before) : undefined,
       /** Goes to the next step, and returns false if there isn't one. */
       next() {
@@ -84,7 +88,7 @@ export function useLesson({ patch, setPatch, setStage, playing }: Options) {
             // Private browsing or full storage: they just won't see the tick next time.
           }
         }
-        leave()
+        leave(!(lesson.keepsSound && done))
         return false
       },
     },
