@@ -3,7 +3,7 @@ import type { Readings } from '../audio/engine'
 import { FILTER_SWEEP, VIBRATO } from '../audio/synth'
 import { PEAK } from '../audio/voice'
 import { midiToFrequency } from '../notes'
-import type { Patch } from '../patch'
+import { audible, type Patch } from '../patch'
 import { decibels, filterResponse, findTrigger, fit, waveShape } from './maths'
 import { path, Screen, useLive, WIDTH, type ViewProps } from './Screen'
 
@@ -24,8 +24,10 @@ const travelOf = (frequency: number) => Math.log(frequency / LOWEST) / Math.log(
 const ratio = (cents: number) => 2 ** (cents / 1200)
 
 /** Where the LFO has moved a setting to at this moment, in cents. */
-const lfoShift = ({ lfo }: Patch, { live }: Readings, target: 'pitch' | 'filter') =>
-  live && lfo.target === target ? live.lfo.value * lfo.depth * (target === 'pitch' ? VIBRATO : FILTER_SWEEP) : 0
+function lfoShift(patch: Patch, { live }: Readings, target: 'pitch' | 'filter') {
+  const { lfo } = audible(patch)
+  return live && lfo.target === target ? live.lfo.value * lfo.depth * (target === 'pitch' ? VIBRATO : FILTER_SWEEP) : 0
+}
 
 const cutoffNow = (patch: Patch, readings: Readings) => patch.filter.cutoff * ratio(lfoShift(patch, readings, 'filter'))
 
@@ -36,7 +38,7 @@ function waveNow(patch: Patch, readings: Readings, filtered: boolean) {
     frequency: midiToFrequency(readings.note) * shift,
     cycles: CYCLES * shift,
     points: POINTS,
-    ...(filtered && { filter: filterResponse(patch.filter, cutoffNow(patch, readings)) }),
+    ...(filtered && !patch.bypass.filter && { filter: filterResponse(patch.filter, cutoffNow(patch, readings)) }),
   })
 }
 
@@ -78,11 +80,12 @@ export function FilterCurveScreen(props: ViewProps) {
   const cutoffLine = useRef<SVGPathElement>(null)
   useLive(props, (readings) => {
     const cutoff = cutoffNow(props.patch, readings)
+    const bypassed = props.patch.bypass.filter
     const response = filterResponse(props.patch.filter, cutoff)
-    const curve = path(Array.from({ length: 121 }, (_, i) => gainY(decibels(response(frequencyAt(i / 120))))))
+    const curve = path(Array.from({ length: 121 }, (_, i) => gainY(bypassed ? 0 : decibels(response(frequencyAt(i / 120))))))
     line.current?.setAttribute('d', curve)
     fill.current?.setAttribute('d', `${curve}V${CURVE_HEIGHT + 2}H0Z`)
-    cutoffLine.current?.setAttribute('d', `M${(travelOf(cutoff) * WIDTH).toFixed(1)} 0V${CURVE_HEIGHT}`)
+    cutoffLine.current?.setAttribute('d', bypassed ? '' : `M${(travelOf(cutoff) * WIDTH).toFixed(1)} 0V${CURVE_HEIGHT}`)
   })
   return (
     <Screen
@@ -162,7 +165,7 @@ const LFO_SECONDS = 2
 export function LfoScreen(props: ViewProps) {
   const line = useRef<SVGPathElement>(null)
   const dot = useRef<SVGCircleElement>(null)
-  const { rate, depth } = props.patch.lfo
+  const { rate, depth } = audible(props.patch).lfo
   useLive(props, ({ live }) => {
     // The wave scrolls past a dot in the middle, which marks this moment.
     const angle = Math.asin(Math.max(-1, Math.min(1, live?.lfo.value ?? 0)))

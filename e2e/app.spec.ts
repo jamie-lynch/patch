@@ -162,6 +162,68 @@ test('dragging the envelope moves its sliders', async ({ page }) => {
   expect(await value('Release')).toBeLessThan(before.release - 40)
 })
 
+test('explains the control you use, and its example can be undone', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'How a synth works' })).toBeVisible()
+  const attack = page.getByRole('slider', { name: 'Attack' })
+  const before = await attack.inputValue()
+  await attack.focus()
+  await expect(page.getByRole('heading', { name: 'Attack' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Fade the note in' }).click()
+  await expect(page.locator(on)).toHaveCount(1)
+  await expect(attack).not.toHaveValue(before)
+  await expect.poll(() => read(page, 'level')).toBeGreaterThan(0.01)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(attack).toHaveValue(before)
+  await expect(page.locator(on)).toHaveCount(0)
+})
+
+test('comparing waveforms ends with the one you had', async ({ page }) => {
+  const wave = (name: string) => page.getByRole('group', { name: 'Waveform' }).getByRole('button', { name })
+  await wave('Square').click()
+  await page.getByRole('button', { name: 'Hear all four' }).click()
+  await expect(wave('Sine')).toHaveAttribute('aria-pressed', 'true')
+  await expect(wave('Saw')).toHaveAttribute('aria-pressed', 'true')
+  // Starting again partway through must not lose track of the original.
+  await page.getByRole('button', { name: 'Hear all four' }).click()
+  await expect(wave('Triangle')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator(on)).toHaveCount(0, { timeout: 8000 })
+  await page.waitForTimeout(4000)
+  await expect(wave('Square')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator(on)).toHaveCount(0)
+})
+
+test('touching a control stops the example', async ({ page }) => {
+  await page.getByRole('button', { name: 'Hear it built up in stages' }).click()
+  await expect(page.locator(on)).toHaveCount(1)
+  await page.getByRole('slider', { name: 'Cutoff' }).fill('50')
+  await expect(page.locator(on)).toHaveCount(0)
+  await page.waitForTimeout(1800)
+  await expect(page.locator(on)).toHaveCount(0)
+  await expect(page.getByRole('slider', { name: 'Cutoff' })).toHaveValue('50')
+})
+
+test('presets load, play and keep your volume', async ({ page }) => {
+  const presets = page.getByRole('group', { name: 'Presets' })
+  await expect(presets.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('slider', { name: 'Volume' }).fill('40')
+  await presets.getByRole('button', { name: 'Pluck' }).click()
+  await expect(page.locator(on)).toHaveCount(1)
+  await expect(presets.getByRole('button', { name: 'Pluck' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('slider', { name: 'Sustain' })).toHaveValue('0')
+  await expect(page.getByRole('slider', { name: 'Volume' })).toHaveValue('40')
+  await page.getByRole('slider', { name: 'Sustain' }).fill('50')
+  await expect(presets.locator('[aria-pressed=true]')).toHaveCount(0)
+})
+
+test('bypassing the filter shows the raw wave', async ({ page }) => {
+  const raw = await screen(page, /oscillator's wave/).getAttribute('d')
+  const filtered = screen(page, /after the filter/)
+  await expect(filtered).not.toHaveAttribute('d', raw!)
+  await page.getByRole('button', { name: 'Bypass Filter' }).click()
+  await expect(filtered).toHaveAttribute('d', raw!)
+})
+
 test('plays from a focused key with Enter', async ({ page }) => {
   await page.getByRole('button', { name: 'G4', exact: true }).focus()
   await page.keyboard.down('Enter')

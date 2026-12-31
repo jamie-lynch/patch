@@ -1,15 +1,17 @@
 import { useRef, type PointerEvent } from 'react'
-import type { Patch } from '../patch'
+import { audible, type Patch } from '../patch'
 import { drag, handles, HEIGHT, outline, position, type Handle } from './envelopeShape'
 import { Screen, useLive, WIDTH, type ViewProps } from './Screen'
 
 interface Props extends ViewProps {
+  onGrab(handle: Handle): void
   onChange(change: Partial<Patch['envelope']>): void
 }
 
 /** The handles are a shortcut for mouse and touch. The sliders do the same job for everyone else. */
-export function EnvelopeGraph({ onChange, ...props }: Props) {
-  const { envelope } = props.patch
+export function EnvelopeGraph({ onGrab, onChange, ...props }: Props) {
+  const { envelope } = audible(props.patch)
+  const bypassed = props.patch.bypass.amplifier
   const dot = useRef<SVGCircleElement>(null)
   /** How far from the handle's centre it was grabbed, so it doesn't jump. */
   const grab = useRef({ x: 0, y: 0 })
@@ -34,7 +36,7 @@ export function EnvelopeGraph({ onChange, ...props }: Props) {
     <Screen caption="Volume over the life of a note" label="Volume envelope" height={HEIGHT}>
       <path className="fill" d={`${shape}Z`} />
       <path d={shape} />
-      {(Object.entries(handles(envelope)) as [Handle, { x: number; y: number }][]).map(([handle, { x, y }]) => (
+      {!bypassed && (Object.entries(handles(envelope)) as [Handle, { x: number; y: number }][]).map(([handle, { x, y }]) => (
         <g
           key={handle}
           className="handle"
@@ -42,6 +44,7 @@ export function EnvelopeGraph({ onChange, ...props }: Props) {
           onPointerDown={(event) => {
             if (event.button !== 0) return
             event.currentTarget.setPointerCapture(event.pointerId)
+            onGrab(handle)
             const at = pointer(event)
             grab.current = { x: at.x - x, y: at.y - y }
           }}

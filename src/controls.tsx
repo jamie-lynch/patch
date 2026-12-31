@@ -1,36 +1,41 @@
 import { useId, type ReactNode } from 'react'
+import { Explained } from './Guide'
+import type { Topic } from './guide'
 import { toPosition, toValue, type Range } from './range'
 
 interface SliderProps {
   label: string
+  topic: Topic
   range: Range
   value: number
   onChange(value: number): void
 }
 
-export function Slider({ label, range, value, onChange }: SliderProps) {
+export function Slider({ label, topic, range, value, onChange }: SliderProps) {
   const id = useId()
   return (
-    <div className="slider">
-      <label htmlFor={id}>{label}</label>
-      <output htmlFor={id}>{range.format(value)}</output>
-      <input
-        id={id}
-        type="range"
-        min={0}
-        max={range.steps}
-        value={toPosition(range, value)}
-        aria-valuetext={range.format(value)}
-        onChange={(e) => onChange(toValue(range, e.target.valueAsNumber))}
-      />
-    </div>
+    <Explained topic={topic}>
+      <div className="slider">
+        <label htmlFor={id}>{label}</label>
+        <output htmlFor={id}>{range.format(value)}</output>
+        <input
+          id={id}
+          type="range"
+          min={0}
+          max={range.steps}
+          value={toPosition(range, value)}
+          aria-valuetext={range.format(value)}
+          onChange={(e) => onChange(toValue(range, e.target.valueAsNumber))}
+        />
+      </div>
+    </Explained>
   )
 }
 
 interface ChoiceProps<T extends string> {
   label: string
   options: Record<T, ReactNode>
-  value: T
+  value: T | undefined
   onChange(value: T): void
 }
 
@@ -46,11 +51,27 @@ export function Choice<T extends string>({ label, options, value, onChange }: Ch
   )
 }
 
-export function Panel({ title, className = '', children }: { title: string; className?: string; children: ReactNode }) {
+interface PanelProps {
+  title: string
+  className?: string
+  bypass?: { on: boolean; topic: Topic; toggle(): void }
+  children: ReactNode
+}
+
+export function Panel({ title, className = '', bypass, children }: PanelProps) {
   const id = useId()
   return (
-    <section className={`panel ${className}`} aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+    <section className={`panel ${className} ${bypass?.on ? 'bypassed' : ''}`} aria-labelledby={id}>
+      <header>
+        <h2 id={id}>{title}</h2>
+        {bypass && (
+          <Explained topic={bypass.topic}>
+            <button type="button" className="bypass" aria-label={`Bypass ${title}`} aria-pressed={bypass.on} onClick={bypass.toggle}>
+              {bypass.on ? 'Bypassed' : 'Bypass'}
+            </button>
+          </Explained>
+        )}
+      </header>
       {children}
     </section>
   )

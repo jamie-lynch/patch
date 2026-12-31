@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { DEFAULT_PATCH, type Patch } from '../src/patch'
+import { DEFAULT_PATCH, merge, type Patch } from '../src/patch'
+import { PRESET_NAMES, PRESETS } from '../src/presets'
 import { decibels, filterResponse, waveShape } from '../src/views/maths'
 
 const RATE = 48000
@@ -12,6 +13,7 @@ const PLAIN: Patch = {
   envelope: { attack: 0.005, decay: 0.02, sustain: 1, release: 0.02 },
   lfo: { rate: 5, depth: 0, target: 'pitch' },
   volume: 1,
+  bypass: { filter: false, amplifier: false, lfo: false },
 }
 
 interface Take {
@@ -176,6 +178,8 @@ const cases: [string, Patch, Take][] = [
   ['sustain changed mid-decay', slow, { change: { at: 0.4, patch: { ...slow, envelope: { ...slow.envelope, sustain: 0 } } } }],
   ['volume changed', PLAIN, { change: { at: 0.40057, patch: { ...PLAIN, volume: 0.2 } } }],
   ['LFO switched to volume', PLAIN, { change: { at: 0.4, patch: { ...PLAIN, lfo: { rate: 5, depth: 1, target: 'volume' } } } }],
+  ['filter bypassed', merge(PLAIN, { filter: { cutoff: 440 } }), { change: { at: 0.4, patch: merge(PLAIN, { filter: { cutoff: 440 }, bypass: { filter: true } }) } }],
+  ['amplifier bypassed', slow, { change: { at: 0.6, patch: merge(slow, { bypass: { amplifier: true } }) } }],
 ]
 for (const [name, patch, take] of cases) {
   test(`doesn't click: ${name}`, async ({ page }) => {
@@ -184,6 +188,31 @@ for (const [name, patch, take] of cases) {
     expect(biggestJump(samples)).toBeLessThan(NO_CLICK)
   })
 }
+
+test('bypassing each stage takes away its effect', async ({ page }) => {
+  const heavy = merge(PLAIN, {
+    filter: { cutoff: 100 },
+    envelope: { attack: 0.5, sustain: 0.1 },
+    lfo: { depth: 1, target: 'volume', rate: 8 },
+    bypass: { filter: true, amplifier: true, lfo: true },
+  })
+  const bypassed = between(await render(page, heavy), 0.1, 0.8)
+  const plain = between(await render(page, merge(PLAIN, { bypass: { filter: true } })), 0.1, 0.8)
+  expect(Math.max(...bypassed.map((s, i) => Math.abs(s - plain[i]!)))).toBeLessThan(0.001)
+})
+
+test('presets are about as loud as each other', async ({ page }) => {
+  const loudness: Record<string, number> = {}
+  for (const name of PRESET_NAMES) {
+    const samples = await render(page, PRESETS[name], { note: 60, stop: 1.9, length: 2 })
+    // The loudest moment, which is fair to short and long sounds alike.
+    const windows = Array.from({ length: 38 }, (_, i) => between(samples, i * 0.05, i * 0.05 + 0.05))
+    loudness[name] = 20 * Math.log10(Math.max(...windows.map((w) => Math.sqrt(w.reduce((sum, s) => sum + s * s, 0) / w.length))))
+    expect(peak(samples), name).toBeLessThan(0.25)
+  }
+  const levels = Object.values(loudness)
+  expect(Math.max(...levels) - Math.min(...levels), JSON.stringify(loudness)).toBeLessThan(6)
+})
 
 test('a full chord on the default patch leaves headroom', async ({ page }) => {
   const samples = await render(page, DEFAULT_PATCH, { note: 60 })

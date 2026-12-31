@@ -1,0 +1,234 @@
+import type { Change } from './patch'
+import type { PresetName } from './presets'
+
+/** Sound changes to play one after another, so the difference is easy to hear. */
+export interface Demo {
+  steps: Change[]
+  /** Seconds to hold each note. */
+  hold?: number
+  /** Play a chord instead of one note. */
+  chord?: boolean
+  /** Put the settings back afterwards. Otherwise they stay, with the option to undo. */
+  restore?: boolean
+}
+
+export interface Lesson {
+  title: string
+  what: string
+  listen: string
+  tryThis: Demo & { label: string }
+}
+
+const FILTER_ON = { bypass: { filter: false } } satisfies Change
+const AMP_ON = { bypass: { amplifier: false } } satisfies Change
+const LFO_ON = { bypass: { lfo: false } } satisfies Change
+
+const PRESET_LESSONS: Record<`preset-${PresetName}`, Lesson> = {
+  'preset-Classic': {
+    title: 'Classic',
+    what: 'A saw wave with some of its brightness filtered off. Most synth sounds start somewhere like this.',
+    listen: 'It’s plain on purpose, so whatever you change next is easy to hear.',
+    tryThis: { label: 'Open the filter', steps: [{ ...FILTER_ON, filter: { cutoff: 9000 } }] },
+  },
+  'preset-Bass': {
+    title: 'Bass',
+    what: 'A square wave two octaves down. A low cutoff keeps the weight and removes the buzz.',
+    listen: 'It starts at once and stops soon after you let go, which keeps a bass line tight.',
+    tryThis: { label: 'Make it growl', steps: [{ ...FILTER_ON, oscillator: { waveform: 'sawtooth' }, filter: { cutoff: 900, resonance: 12 } }] },
+  },
+  'preset-Pad': {
+    title: 'Pad',
+    what: 'A slow attack and a long release, so notes swell in and melt into each other.',
+    listen: 'The LFO opens and closes the filter very slowly, so a held chord never stands still.',
+    tryThis: { label: 'Speed up the attack', steps: [{ ...AMP_ON, envelope: { attack: 0.005 } }], hold: 1.5, chord: true },
+  },
+  'preset-Pluck': {
+    title: 'Pluck',
+    what: 'Sustain is at zero, so the note dies away even while you hold the key, like a plucked string.',
+    listen: 'Only the decay time sets how long it rings while the key is down.',
+    tryThis: { label: 'Make it shorter', steps: [{ ...AMP_ON, envelope: { decay: 0.12, release: 0.1 } }], hold: 0.5 },
+  },
+  'preset-Organ': {
+    title: 'Organ',
+    what: 'A soft triangle wave that stays at full volume for as long as you hold it.',
+    listen: 'The LFO turns the volume up and down, a little like an organ’s spinning speaker.',
+    tryThis: { label: 'Slow the LFO down', steps: [{ ...LFO_ON, lfo: { rate: 1.2 } }], hold: 2, chord: true },
+  },
+  'preset-Wobble': {
+    title: 'Wobble',
+    what: 'A low saw wave with the LFO sweeping a resonant filter. This is the sound dubstep made famous.',
+    listen: 'Watch the filter curve swing as you hear the tone open and close.',
+    tryThis: { label: 'Wobble faster', steps: [{ ...LFO_ON, lfo: { rate: 7 } }], hold: 1.8 },
+  },
+}
+
+export const LESSONS = {
+  start: {
+    title: 'How a synth works',
+    what: 'The oscillator makes a raw wave, the filter takes parts of it away, and the amplifier shapes its volume.',
+    listen: 'Play some keys, then touch any control to find out what it does.',
+    tryThis: {
+      label: 'Hear it built up in stages',
+      steps: [
+        { bypass: { filter: true, amplifier: true, lfo: true } },
+        { bypass: { filter: false, amplifier: true, lfo: true }, filter: { type: 'lowpass', cutoff: 900 } },
+        { bypass: { filter: false, amplifier: false, lfo: true }, filter: { type: 'lowpass', cutoff: 900 }, envelope: { attack: 0.3, sustain: 0.6, release: 0.5 } },
+        { bypass: { filter: false, amplifier: false, lfo: false }, filter: { type: 'lowpass', cutoff: 900 }, envelope: { attack: 0.3, sustain: 0.6, release: 0.5 }, lfo: { target: 'filter', depth: 0.6, rate: 4 } },
+      ],
+      hold: 1.5,
+      restore: true,
+    },
+  },
+  waveform: {
+    title: 'Waveform',
+    what: 'The shape of the wave sets the basic character of the sound. Sharper shapes contain more high frequencies.',
+    listen: 'Sine is pure, triangle is soft, saw is buzzy and square is hollow.',
+    tryThis: {
+      label: 'Hear all four',
+      steps: (['sine', 'triangle', 'sawtooth', 'square'] as const).map((waveform) => ({ oscillator: { waveform } })),
+      restore: true,
+    },
+  },
+  octave: {
+    title: 'Octave',
+    what: 'Moves the pitch in big steps. Each octave up doubles the frequency, so twice as many waves fit on the screen.',
+    listen: 'It’s the same note each time, only higher or lower.',
+    tryThis: { label: 'Step up two octaves', steps: [-1, 0, 1].map((octave) => ({ oscillator: { octave } })), restore: true },
+  },
+  fineTune: {
+    title: 'Fine tune',
+    what: 'Nudges the pitch by less than one key. There are 100 cents between one key and the next.',
+    listen: 'A small change is hard to notice alone, but it matters when you play along with something else.',
+    tryThis: { label: 'Go from flat to sharp', steps: [-50, 0, 50].map((fineTune) => ({ oscillator: { fineTune } })), restore: true },
+  },
+  filterType: {
+    title: 'Filter type',
+    what: 'Sets which frequencies get through: the low ones, the high ones, or a band in the middle.',
+    listen: 'Low sounds warm and muffled, high sounds thin, and band sounds like an old telephone.',
+    tryThis: {
+      label: 'Compare all three',
+      steps: (['lowpass', 'highpass', 'bandpass'] as const).map((type) => ({ ...FILTER_ON, filter: { type, cutoff: 1500, resonance: 6 } })),
+      restore: true,
+    },
+  },
+  cutoff: {
+    title: 'Cutoff',
+    what: 'Sets where the filter starts to work. With the low filter, turning it down removes brightness and rounds off the wave.',
+    listen: 'This is the control synth players move most. Try sliding it while you hold a key.',
+    tryThis: {
+      label: 'Close it step by step',
+      steps: [8000, 2500, 900, 300].map((cutoff) => ({ ...FILTER_ON, filter: { type: 'lowpass', cutoff } })),
+      hold: 0.7,
+      restore: true,
+    },
+  },
+  resonance: {
+    title: 'Resonance',
+    what: 'Boosts the frequencies right at the cutoff. You can see it as a peak in the filter curve.',
+    listen: 'As it goes up, a whistle or vowel sound appears on top of the note.',
+    tryThis: {
+      label: 'Make it squelch',
+      steps: [{ bypass: { filter: false, lfo: false }, filter: { type: 'lowpass', cutoff: 900, resonance: 18 }, lfo: { target: 'filter', rate: 1.5, depth: 0.6 } }],
+      hold: 2,
+    },
+  },
+  attack: {
+    title: 'Attack',
+    what: 'How long a note takes to reach full volume.',
+    listen: 'A short attack sounds struck or plucked. A long one swells in, like a bowed string.',
+    tryThis: { label: 'Fade the note in', steps: [{ ...AMP_ON, envelope: { attack: 1.2 } }], hold: 2 },
+  },
+  decay: {
+    title: 'Decay',
+    what: 'How long a note takes to fall from its peak to the sustain level.',
+    listen: 'It makes no difference when sustain is at 100%, because there’s nowhere to fall to.',
+    tryThis: {
+      label: 'Compare short and long',
+      steps: [0.12, 1.2].map((decay) => ({ ...AMP_ON, envelope: { attack: 0.005, decay, sustain: 0 } })),
+      hold: 1.3,
+      restore: true,
+    },
+  },
+  sustain: {
+    title: 'Sustain',
+    what: 'The volume a note settles at while you hold the key. The other three are times, but this one is a level.',
+    listen: 'At zero the note dies away by itself. At 100% it stays at its peak until you let go.',
+    tryThis: {
+      label: 'Compare high and low',
+      steps: [1, 0.25].map((sustain) => ({ ...AMP_ON, envelope: { attack: 0.005, decay: 0.3, sustain } })),
+      hold: 1.3,
+      restore: true,
+    },
+  },
+  release: {
+    title: 'Release',
+    what: 'How long a note takes to fade once you let go of the key.',
+    listen: 'Long releases blur notes together. Short ones keep them separate.',
+    tryThis: { label: 'Let it ring', steps: [{ ...AMP_ON, envelope: { sustain: 0.8, release: 2.5 } }], hold: 0.4 },
+  },
+  volume: {
+    title: 'Volume',
+    what: 'How loud the whole synth is. It’s the last thing that happens to the sound.',
+    listen: 'The wave gets taller but keeps its shape, so the character of the sound stays the same.',
+    tryThis: { label: 'Compare quiet and loud', steps: [{ volume: 0.3 }, { volume: 0.7 }], restore: true },
+  },
+  lfoTarget: {
+    title: 'LFO target',
+    what: 'The LFO is a wave too slow to hear by itself. Instead, it moves another control up and down for you.',
+    listen: 'Moving the pitch gives vibrato, the filter gives wobble and the volume gives tremolo.',
+    tryThis: {
+      label: 'Compare all three',
+      steps: (['pitch', 'filter', 'volume'] as const).map((target) => ({ ...LFO_ON, lfo: { target, rate: 5, depth: target === 'pitch' ? 0.4 : 0.7 } })),
+      hold: 1.4,
+      restore: true,
+    },
+  },
+  rate: {
+    title: 'LFO rate',
+    what: 'How fast the LFO moves. 1 Hz is one full swing every second.',
+    listen: 'Slow rates drift. Fast ones shake.',
+    tryThis: {
+      label: 'Compare slow and fast',
+      steps: [1, 4, 9].map((rate) => ({ bypass: { filter: false, lfo: false }, lfo: { target: 'filter', rate, depth: 0.7 } })),
+      hold: 1.5,
+      restore: true,
+    },
+  },
+  depth: {
+    title: 'LFO depth',
+    what: 'How far the LFO moves its target. At 0% it does nothing.',
+    listen: 'A little adds life. A lot becomes an effect.',
+    tryThis: {
+      label: 'Turn it up in steps',
+      steps: [0, 0.35, 1].map((depth) => ({ bypass: { filter: false, lfo: false }, lfo: { target: 'filter', rate: 4, depth } })),
+      hold: 1.3,
+      restore: true,
+    },
+  },
+  bypassFilter: {
+    title: 'Bypass the filter',
+    what: 'Sends the raw wave straight past the filter, so you can hear what it was removing.',
+    listen: 'Without the low filter, the sound usually gets brighter and harsher.',
+    tryThis: { label: 'Compare with and without', steps: [true, false].map((filter) => ({ bypass: { filter } })), restore: true },
+  },
+  bypassAmplifier: {
+    title: 'Bypass the amplifier',
+    what: 'Ignores the envelope, so each note is simply on or off.',
+    listen: 'Everything starts and stops suddenly, like a doorbell buzzer.',
+    tryThis: { label: 'Compare with and without', steps: [true, false].map((amplifier) => ({ bypass: { amplifier } })), restore: true },
+  },
+  bypassLfo: {
+    title: 'Bypass the LFO',
+    what: 'Stops the LFO moving anything, so you can hear the sound standing still.',
+    listen: 'If depth is at 0%, you won’t hear a difference.',
+    tryThis: {
+      label: 'Compare with and without',
+      steps: [true, false].map((lfo) => ({ bypass: { lfo }, lfo: { depth: 0.5 } })),
+      hold: 1.3,
+      restore: true,
+    },
+  },
+  ...PRESET_LESSONS,
+} satisfies Record<string, Lesson>
+
+export type Topic = keyof typeof LESSONS

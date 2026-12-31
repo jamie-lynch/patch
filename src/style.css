@@ -17,21 +17,29 @@ body {
 
 main { max-width: 1200px; margin: auto; padding: clamp(20px, 4vw, 48px) 16px; }
 h1 { margin: 0; color: #fff; font-size: clamp(38px, 6vw, 56px); font-weight: 800; line-height: 1; }
-h2 { margin: 0 0 12px; font-size: 18px; }
+h2 { margin: 0; font-size: 18px; }
 .intro { margin: 10px 0 24px; color: #fff; font-size: 17px; }
 
 button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid #1b6ef3; outline-offset: 2px; }
 
-.synth { padding: 16px; background: var(--case); border-radius: 14px; box-shadow: 0 12px 0 #a92a19; }
+.synth { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; padding: 16px; background: var(--case); border-radius: 14px; box-shadow: 0 12px 0 #a92a19; }
 /* The signal path: panels in the order the sound travels, joined by a cable. */
+.presets, .path, .piano, .keyboard-octave { grid-column: 1 / -1; }
+.presets { display: flex; gap: 16px; align-items: center; }
+.presets .choice { flex: 1; grid-template-columns: repeat(6, 1fr); }
+
 .path { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
 .panel { position: relative; padding: 14px; background: var(--panel); border-radius: 10px; }
+.panel header { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: -6px 0 8px; }
+.bypass { min-height: 44px; padding: 4px 10px; background: #fff; border: 1.5px solid var(--ink); border-radius: 8px; font-size: 14px; }
+.bypass[aria-pressed='true'] { background: var(--yellow); }
+.bypassed > :not(header) { opacity: 0.55; }
 .panel p { margin: 10px 0; font-size: 15px; line-height: 1.4; }
 .path .panel:not(:last-child)::after {
   content: '';
   position: absolute;
-  top: 24px;
+  top: 27px;
   left: 100%;
   width: 18px;
   height: 6px;
@@ -69,15 +77,28 @@ button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 output { font-weight: 500; font-variant-numeric: tabular-nums; }
 input[type='range'] { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0; accent-color: var(--red); cursor: pointer; }
 
-.lfo { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr; gap: 0 24px; margin-top: 18px; }
-.lfo h2 { grid-column: 1 / -1; }
-.lfo p { margin-bottom: 0; }
+.lfo { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-content: start; }
+.lfo header { grid-column: 1 / -1; }
+
+/* Marks the control the guide is talking about. */
+.explained { border-radius: 8px; }
+.explained.current { box-shadow: 0 0 0 5px #ffe694; background: #ffe694; }
+
+.guide { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 6px; padding: 16px; background: var(--yellow); border-radius: 10px; }
+.guide .body { grid-column: 1 / -1; }
+.guide h2 { font-size: 21px; }
+.guide p { margin: 0 0 14px; }
+.guide .listen { display: block; margin-top: 8px; }
+.guide .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.guide button { min-height: 44px; padding: 6px 14px; background: transparent; border: 1.5px solid var(--ink); border-radius: 8px; }
+.guide .try { display: flex; gap: 9px; align-items: center; background: var(--ink); color: #fff; text-align: left; }
+.guide .try svg { flex: none; width: 12px; fill: currentColor; }
+.guide .fold { display: none; }
 
 .piano {
   --whites: 10;
   position: relative;
   height: 190px;
-  margin-top: 16px;
   border-top: 6px solid var(--red);
   user-select: none;
   -webkit-user-select: none;
@@ -110,7 +131,7 @@ input[type='range'] { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0;
 .key.on { background: var(--yellow); color: var(--ink); }
 .key:focus-visible { z-index: 2; }
 
-.keyboard-octave { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
+.keyboard-octave { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .keyboard-octave p { margin: 0 auto 0 0; }
 .keyboard-octave button:disabled { opacity: 0.45; cursor: default; }
 kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px; font: inherit; font-size: 13px; }
@@ -118,10 +139,22 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
 @media (max-width: 900px) {
   .path { grid-template-columns: repeat(2, 1fr); }
   .path .panel:nth-child(2)::after { display: none; }
-  .lfo { grid-template-columns: 1fr 1fr; }
+  .synth { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
+  /* Stops a focused control hiding behind the docked guide and piano. */
+  html { scroll-padding-bottom: 360px; }
   .path, .lfo { grid-template-columns: 1fr; }
+  .presets { display: block; }
+  .presets h2 { margin-bottom: 8px; }
+  .presets .choice { grid-template-columns: repeat(3, 1fr); }
+  /* Docked above the piano, so it's in view whichever control you touch. */
+  .guide { position: sticky; bottom: 138px; z-index: 3; padding: 8px 12px; border-radius: 10px 10px 0 0; margin-bottom: -18px; }
+  .guide h2 { align-self: center; font-size: 17px; }
+  .guide p { margin-bottom: 8px; font-size: 14px; line-height: 1.35; }
+  .guide .listen { display: inline; }
+  .guide .fold { display: block; border: 0; padding: 0 6px; text-decoration: underline; font-size: 14px; }
+  .guide.closed .body { display: none; }
   .path .panel:nth-child(n):not(:last-child)::after { display: block; top: 100%; left: calc(50% - 3px); width: 6px; height: 18px; }
   .lfo p { margin-bottom: 10px; }
   input[type='range'] { height: 44px; }

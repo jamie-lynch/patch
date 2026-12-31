@@ -22,6 +22,8 @@ npm run build   # type check and build into dist/
 
 - `src/patch.ts`: the patch, one object holding every setting
 - `src/range.ts`: the limits, slider curve and display format of each setting
+- `src/presets.ts`: the built-in sounds
+- `src/guide.ts`: the explanation and example for every control and preset
 - `src/audio/`: plain TypeScript on the Web Audio API, with no React
   - `voice.ts`: one note (oscillator, filter, amplifier)
   - `synth.ts`: what all notes share (LFO, tremolo, volume)
@@ -40,6 +42,6 @@ Every push to `main` runs the checks, then publishes to GitHub Pages.
 1. **One good note:** a single oscillator (done)
 2. **Full engine:** filter, envelope and LFO (done)
 3. **Make it visible:** a live view at every stage of the signal path (done)
-4. **Make it teach:** explanations, examples, bypass and presets
+4. **Make it teach:** explanations, examples, bypass and presets (done)
 5. **Polish:** phone layout, accessibility and browser testing
 6. **Version 2:** lessons, challenges and shareable patches

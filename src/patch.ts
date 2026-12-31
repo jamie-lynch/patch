@@ -25,6 +25,8 @@ export interface Patch {
   }
   /** 0 to 1, as shown on the slider. */
   volume: number
+  /** Stages switched out of the signal path. */
+  bypass: { filter: boolean; amplifier: boolean; lfo: boolean }
 }
 
 export const WAVEFORMS = ['sine', 'triangle', 'sawtooth', 'square'] as const
@@ -42,4 +44,29 @@ export const DEFAULT_PATCH: Patch = {
   envelope: { attack: 0.01, decay: 0.3, sustain: 0.7, release: 0.3 },
   lfo: { rate: 5, depth: 0, target: 'pitch' },
   volume: 0.6,
+  bypass: { filter: false, amplifier: false, lfo: false },
 }
+
+/** Some settings to change, leaving the rest alone. */
+export type Change = {
+  [Section in keyof Patch]?: Patch[Section] extends object ? Partial<Patch[Section]> : Patch[Section]
+}
+
+export const merge = (patch: Patch, change: Change): Patch => ({
+  oscillator: { ...patch.oscillator, ...change.oscillator },
+  filter: { ...patch.filter, ...change.filter },
+  envelope: { ...patch.envelope, ...change.envelope },
+  lfo: { ...patch.lfo, ...change.lfo },
+  volume: change.volume ?? patch.volume,
+  bypass: { ...patch.bypass, ...change.bypass },
+})
+
+/** With the amplifier bypassed a note is just on or off, but fast enough fades avoid a click. */
+const ON_OFF = { attack: 0.005, decay: 0.02, sustain: 1, release: 0.02 }
+
+/** The settings that take effect once the amplifier and LFO bypasses are applied. */
+export const audible = (patch: Patch): Patch => ({
+  ...patch,
+  envelope: patch.bypass.amplifier ? ON_OFF : patch.envelope,
+  lfo: patch.bypass.lfo ? { ...patch.lfo, depth: 0 } : patch.lfo,
+})

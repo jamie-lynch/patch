@@ -1,5 +1,5 @@
 import { curveLevel, timeConstant, type EnvelopeProgress } from '../envelope'
-import type { Patch } from '../patch'
+import { audible, type Patch } from '../patch'
 
 /** Peak level of one note. Quiet enough that a chord doesn't overload the output. */
 export const PEAK = 0.2
@@ -30,6 +30,9 @@ const filterQ = ({ type, resonance }: Patch['filter']) => (type === 'bandpass' ?
 export class Voice {
   readonly #oscillator: OscillatorNode
   readonly #filter: BiquadFilterNode
+  /** The filtered and unfiltered sound. Bypassing fades between them. */
+  readonly #wet: GainNode
+  readonly #dry: GainNode
   readonly #amp: GainNode
   readonly #start: number
   readonly #attack: number
@@ -39,7 +42,7 @@ export class Voice {
   #released = false
 
   constructor(ctx: BaseAudioContext, { patch, frequency, time, output, modulation }: VoiceOptions) {
-    const { oscillator, filter, envelope } = patch
+    const { oscillator, filter, envelope, bypass } = audible(patch)
     this.#start = time
     this.#attack = envelope.attack
     this.#envelope = envelope
@@ -47,7 +50,11 @@ export class Voice {
     this.#oscillator = new OscillatorNode(ctx, { type: oscillator.waveform, frequency, detune: detune(oscillator) })
     this.#filter = new BiquadFilterNode(ctx, { type: filter.type, frequency: filter.cutoff, Q: filterQ(filter) })
     this.#amp = new GainNode(ctx, { gain: 0 })
-    this.#oscillator.connect(this.#filter).connect(this.#amp).connect(output)
+    this.#wet = new GainNode(ctx, { gain: bypass.filter ? 0 : 1 })
+    this.#dry = new GainNode(ctx, { gain: bypass.filter ? 1 : 0 })
+    this.#oscillator.connect(this.#filter).connect(this.#wet).connect(this.#amp)
+    this.#oscillator.connect(this.#dry).connect(this.#amp)
+    this.#amp.connect(output)
     modulation.pitch.connect(this.#oscillator.detune)
     modulation.filter.connect(this.#filter.detune)
 
@@ -71,7 +78,10 @@ export class Voice {
   }
 
   /** Applies changed settings to a held note. The attack it started with stays. */
-  update({ oscillator, filter, envelope }: Patch, time: number) {
+  update(patch: Patch, time: number) {
+    const { oscillator, filter, envelope, bypass } = audible(patch)
+    this.#wet.gain.setTargetAtTime(bypass.filter ? 0 : 1, time, SMOOTHING)
+    this.#dry.gain.setTargetAtTime(bypass.filter ? 1 : 0, time, SMOOTHING)
     this.#oscillator.type = oscillator.waveform
     this.#oscillator.detune.setTargetAtTime(detune(oscillator), time, SMOOTHING)
     this.#filter.type = filter.type

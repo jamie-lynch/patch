@@ -1,5 +1,5 @@
 import { midiToFrequency } from '../notes'
-import type { Patch } from '../patch'
+import { audible, type Patch } from '../patch'
 import { SMOOTHING, Voice, type Modulation } from './voice'
 
 /** How far the LFO swings each target at full depth, in cents. */
@@ -67,7 +67,8 @@ export class Synth {
   }
 
   /** Tremolo only ever turns the sound down: at full depth it swings between 0 and 1. */
-  #lfoAmounts({ lfo: { target, depth } }: Patch) {
+  #lfoAmounts(patch: Patch) {
+    const { target, depth } = audible(patch).lfo
     return {
       pitch: target === 'pitch' ? depth * VIBRATO : 0,
       filter: target === 'filter' ? depth * FILTER_SWEEP : 0,
