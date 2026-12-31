@@ -164,7 +164,12 @@ test('advanced lessons show the control they ask for', async ({ page }) => {
     const slider = marked.getByRole('slider')
     const [box, panel] = [(await slider.boundingBox())!, (await page.locator('.lesson').boundingBox())!]
     expect(box.y + box.height, control).toBeLessThanOrEqual(panel.y + 1)
-    if (control === 'Amount') await expect(page.getByRole('img', { name: /lets through/ }).first()).toBeInViewport()
+    if (control === 'Amount') {
+      const curve = page.locator('.beside').getByRole('img', { name: /lets through/ })
+      await expect(curve).toBeInViewport({ ratio: 1 })
+      const { y, height } = (await curve.boundingBox())!
+      expect(y + height).toBeLessThanOrEqual(panel.y)
+    }
     await page.getByRole('button', { name: 'Skip' }).tap()
   }
 })
