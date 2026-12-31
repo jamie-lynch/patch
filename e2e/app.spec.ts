@@ -218,3 +218,45 @@ test('Tab reaches the piano once and arrow keys move along it', async ({ page })
   await page.keyboard.up('Enter')
   await expect(page.locator('.key[tabindex="0"]')).toHaveCount(1)
 })
+
+const SHARED = '/#v=1&wave=square&octave=-1&tune=0&filter=highpass&cutoff=500&resonance=3&attack=0.01&decay=0.3&sustain=0.4&release=0.3&lfo=pitch&rate=5&depth=0'
+
+test('a shared link recreates the sound', async ({ page, context }) => {
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (text) => void Object.assign(window, { copied: text })
+  })
+  await page.getByRole('group', { name: 'Presets' }).getByRole('button', { name: 'Wobble' }).click()
+  await page.getByRole('slider', { name: 'Cutoff' }).fill('77')
+  await page.getByRole('button', { name: 'Share' }).click()
+  await expect(page.getByRole('status')).toHaveText('Link to this sound copied')
+  const link = await page.evaluate(() => (window as unknown as { copied: string }).copied)
+
+  const friend = await context.newPage()
+  await friend.goto(link)
+  await expect(friend.getByRole('heading', { name: 'Someone shared this sound' })).toBeVisible()
+  const values = (on: typeof page) => on.getByRole('slider').evaluateAll((all) => all.map((s) => (s as HTMLInputElement).value))
+  expect(await values(friend)).toEqual(await values(page))
+  await friend.getByRole('button', { name: 'Play it' }).click()
+  await expect(friend.locator(on)).toHaveCount(1)
+})
+
+test('opening another link in the same tab keeps your volume', async ({ page }) => {
+  await page.getByRole('slider', { name: 'Volume' }).fill('30')
+  await page.goto(SHARED)
+  await expect(page.getByRole('button', { name: 'Square' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('slider', { name: 'Sustain' })).toHaveValue('40')
+  await expect(page.getByRole('slider', { name: 'Volume' })).toHaveValue('30')
+})
+
+test('offers the link to copy by hand if the browser refuses', async ({ page }) => {
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('refused'))
+  })
+  await page.getByRole('button', { name: 'Share' }).click()
+  const link = page.getByRole('textbox', { name: 'Copy this link' })
+  await expect(link).toHaveValue(/#v=1&wave=sawtooth/)
+  await expect(link).toBeFocused()
+  // Copying it with the keyboard mustn't play notes.
+  await page.keyboard.press('a')
+  await expect(page.locator(on)).toHaveCount(0)
+})

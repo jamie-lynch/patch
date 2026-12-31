@@ -27,7 +27,12 @@ button { touch-action: manipulation; font: inherit; font-weight: 600; color: inh
 /* The signal path: panels in the order the sound travels, joined by a cable. */
 .stages { display: none; }
 .presets, .stages, .path, .piano, .keyboard-octave { grid-column: 1 / -1; }
-.presets { display: flex; gap: 16px; align-items: center; }
+.presets { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+/* Wide enough for "Copied", so the row doesn't shift. */
+.share { min-width: 86px; min-height: 44px; background: var(--yellow); border: 1.5px solid var(--ink); border-radius: 8px; }
+.spoken { position: absolute; clip-path: inset(50%); }
+.link { flex-basis: 100%; font-weight: 600; }
+.link input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 8px; font: inherit; }
 .presets .choice { flex: 1; grid-template-columns: repeat(6, 1fr); }
 
 .path { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
@@ -75,7 +80,7 @@ button { touch-action: manipulation; font: inherit; font-weight: 600; color: inh
 .choice path { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 
 .slider { display: grid; align-content: start; grid-template-columns: 1fr auto; font-size: 15px; font-weight: 600; }
-output { font-weight: 500; font-variant-numeric: tabular-nums; }
+.value { font-weight: 500; font-variant-numeric: tabular-nums; }
 input[type='range'] { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0; accent-color: var(--red); cursor: pointer; }
 
 .lfo { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-content: start; }
@@ -152,9 +157,11 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   .intro { display: none; }
   .synth { grid-template-columns: 1fr; gap: 10px; margin-top: 10px; padding: 10px; }
 
+  .presets { gap: 10px; }
+  .share { min-width: 74px; }
   .presets h2 { position: absolute; clip-path: inset(50%); }
   .presets .choice { display: flex; gap: 6px; margin: -4px; padding: 4px; overflow-x: auto; }
-  .presets button { flex: 1 0 auto; padding: 6px 13px; }
+  .presets .choice button { flex: 1 0 auto; padding: 6px 13px; }
   .stages { display: block; }
   .stages .choice { grid-template-columns: repeat(5, 1fr); gap: 4px; }
   .stages button { padding: 6px 2px; }

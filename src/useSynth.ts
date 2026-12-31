@@ -43,6 +43,7 @@ export function useSynth(patch: Patch) {
     const down = new Set<string>()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.target instanceof HTMLInputElement && event.target.type !== 'range') return
       if (event.code === OCTAVE_DOWN) shiftOctave(-1)
       if (event.code === OCTAVE_UP) shiftOctave(1)
       const index = (KEY_CODES as readonly string[]).indexOf(event.code)

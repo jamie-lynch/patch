@@ -17,7 +17,10 @@ export function Slider({ label, topic, range, value, onChange }: SliderProps) {
     <Explained topic={topic}>
       <div className="slider">
         <label htmlFor={id}>{label}</label>
-        <output htmlFor={id}>{range.format(value)}</output>
+        {/* Hidden from screen readers, which get the same value from the slider. */}
+        <span className="value" aria-hidden="true">
+          {range.format(value)}
+        </span>
         <input
           id={id}
           type="range"

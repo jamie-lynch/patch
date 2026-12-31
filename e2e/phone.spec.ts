@@ -56,3 +56,13 @@ test('works on its side', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'Piano keys' })).toBeInViewport({ ratio: 0.95 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('shares a link', async ({ page }) => {
+  await page.evaluate(() => {
+    const keep = (url: string) => void Object.assign(window, { shared: url })
+    Object.defineProperty(navigator, 'share', { value: async ({ url }: ShareData) => keep(url!), configurable: true })
+    navigator.clipboard.writeText = async (url) => keep(url)
+  })
+  await page.getByRole('button', { name: 'Share' }).tap()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { shared?: string }).shared)).toContain('#v=1&wave=')
+})

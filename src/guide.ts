@@ -86,6 +86,12 @@ export const LESSONS = {
       restore: true,
     },
   },
+  shared: {
+    title: 'Someone shared this sound',
+    what: 'The controls are set just as they left them, so you can see how the sound was made.',
+    listen: 'Play some keys to hear it, then change anything you like. The link still opens the original.',
+    tryThis: { label: 'Play it', steps: [{}], hold: 1.5, restore: true },
+  },
   waveform: {
     title: 'Waveform',
     what: 'The shape of the wave sets the basic character of the sound. Sharper shapes contain more high frequencies.',

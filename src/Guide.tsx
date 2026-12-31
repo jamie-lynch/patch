@@ -18,7 +18,7 @@ export function Guide({ topic, onTry, undo }: { topic: Topic; onTry(demo: Demo):
   const lesson: Lesson = LESSONS[topic]
   // On phones the guide sits over the controls, so it folds to one line as soon as you
   // move to another control. Wider screens have room, so there it's always open.
-  const [openFor, setOpenFor] = useState<Topic | null>('start')
+  const [openFor, setOpenFor] = useState<Topic | null>(topic)
   const open = openFor === topic
   return (
     <section className={open ? 'guide' : 'guide closed'} aria-labelledby="guide-title">

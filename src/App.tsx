@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Choice, Panel, Slider } from './controls'
+import { fromHash } from './link'
 import { firstNote, MAX_OCTAVE, MIN_OCTAVE, noteName, OCTAVE_DOWN, OCTAVE_UP } from './notes'
 import { Explained, Guide, GuideContext } from './Guide'
 import { STAGES, type Stage, type Topic } from './guide'
@@ -7,6 +8,7 @@ import { DEFAULT_PATCH, merge, type Change, type FilterType, type LfoTarget, typ
 import { Piano } from './Piano'
 import { PRESET_NAMES, presetOf, PRESETS, type PresetName } from './presets'
 import { RANGES } from './range'
+import { Share } from './Share'
 import { useDemo } from './useDemo'
 import { useKeyLabels } from './useKeyLabels'
 import { useSynth } from './useSynth'
@@ -58,15 +60,29 @@ const MAIN_CONTROL: Record<Stage, Topic> = {
 }
 
 export function App() {
-  const [patch, setPatch] = useState<Patch>(DEFAULT_PATCH)
+  const [patch, setPatch] = useState<Patch>(() => fromHash(location.hash) ?? DEFAULT_PATCH)
   const { engine, held, noteOn, noteOff, octave, shiftOctave } = useSynth(patch)
   const [stage, setStage] = useState<Stage>('oscillator')
   const demo = useDemo({ engine, patch, setPatch, setStage, noteOn, noteOff })
-  const [topic, setTopic] = useState<Topic>('start')
+  const [topic, setTopic] = useState<Topic>(() => (fromHash(location.hash) ? 'shared' : 'start'))
   const label = useKeyLabels()
 
   const { oscillator, filter, envelope, lfo, bypass } = patch
   const view = { engine, patch, playing: held.size > 0 }
+
+  const { stop } = demo
+  useEffect(() => {
+    // Opening another link in the same tab changes the address without reloading the page.
+    const open = () => {
+      const shared = fromHash(location.hash)
+      if (!shared) return
+      stop()
+      setPatch((now) => ({ ...shared, volume: now.volume }))
+      setTopic('shared')
+    }
+    window.addEventListener('hashchange', open)
+    return () => window.removeEventListener('hashchange', open)
+  }, [stop])
 
   const edit = (change: Change) => {
     demo.stop()
@@ -105,6 +121,7 @@ export function App() {
           <div className="presets">
             <h2>Presets</h2>
             <Choice label="Presets" options={PRESET_LABELS} value={presetOf(patch)} onChange={choosePreset} />
+            <Share patch={patch} />
           </div>
 
           {/* Phones show one panel at a time. Wider screens show them all and hide this. */}
