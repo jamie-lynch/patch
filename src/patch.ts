@@ -6,6 +6,8 @@ export interface Patch {
     octave: number
     /** Cents: hundredths of a semitone. */
     fineTune: number
+    /** Advanced only. How much of each cycle a square wave spends up: 0.5 is an even square. */
+    width: number
   }
   /** Advanced only. A second oscillator, mixed with the first before the filter. */
   second: {
@@ -25,6 +27,11 @@ export interface Patch {
     /** Boost at the cutoff, in decibels. */
     resonance: number
   }
+  /**
+   * Advanced only. Moves the cutoff over the life of each note. The amount is how far and
+   * which way, from -1 to 1, and the rest work like the amplifier's envelope.
+   */
+  filterEnvelope: { amount: number; attack: number; decay: number; sustain: number; release: number }
   /** Times in seconds. Sustain is a level from 0 to 1. */
   envelope: { attack: number; decay: number; sustain: number; release: number }
   lfo: {
@@ -52,10 +59,12 @@ export const LFO_TARGETS = ['pitch', 'filter', 'volume'] as const
 export type LfoTarget = (typeof LFO_TARGETS)[number]
 
 export const DEFAULT_PATCH: Patch = {
-  oscillator: { waveform: 'sawtooth', octave: 0, fineTune: 0 },
+  oscillator: { waveform: 'sawtooth', octave: 0, fineTune: 0, width: 0.5 },
   second: { waveform: 'sawtooth', octave: 0, fineTune: 10, level: 0 },
   noise: 0,
   filter: { type: 'lowpass', cutoff: 2000, resonance: 4 },
+  // Ready to pluck as soon as the amount is turned up.
+  filterEnvelope: { amount: 0, attack: 0.005, decay: 0.4, sustain: 0, release: 0.3 },
   envelope: { attack: 0.01, decay: 0.3, sustain: 0.7, release: 0.3 },
   lfo: { rate: 5, depth: 0, target: 'pitch' },
   volume: 0.6,
@@ -73,6 +82,7 @@ export const merge = (patch: Patch, change: Change): Patch => ({
   second: { ...patch.second, ...change.second },
   noise: change.noise ?? patch.noise,
   filter: { ...patch.filter, ...change.filter },
+  filterEnvelope: { ...patch.filterEnvelope, ...change.filterEnvelope },
   envelope: { ...patch.envelope, ...change.envelope },
   lfo: { ...patch.lfo, ...change.lfo },
   volume: change.volume ?? patch.volume,
@@ -88,6 +98,8 @@ export const audible = (patch: Patch): Patch => ({
   ...patch,
   envelope: patch.bypass.amplifier ? ON_OFF : patch.envelope,
   lfo: patch.bypass.lfo ? { ...patch.lfo, depth: 0 } : patch.lfo,
+  oscillator: patch.advanced ? patch.oscillator : { ...patch.oscillator, width: 0.5 },
+  filterEnvelope: patch.advanced ? patch.filterEnvelope : { ...patch.filterEnvelope, amount: 0 },
   second: patch.advanced ? patch.second : { ...patch.second, level: 0 },
   noise: patch.advanced ? patch.noise : 0,
 })

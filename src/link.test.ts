@@ -16,7 +16,7 @@ describe('links', () => {
   })
 
   it('carries the advanced settings only when they’re in use', () => {
-    const patch = merge(DEFAULT_PATCH, { advanced: true, noise: 0.25, second: { waveform: 'square', octave: -1, fineTune: -7, level: 0.8 } })
+    const patch = merge(DEFAULT_PATCH, { advanced: true, noise: 0.25, second: { waveform: 'square', octave: -1, fineTune: -7, level: 0.8 }, oscillator: { width: 0.2 }, filterEnvelope: { amount: -0.6, attack: 0.1, decay: 1, sustain: 0.4, release: 2 } })
     expect(fromHash(toHash(patch))).toEqual(patch)
     expect(toHash(merge(patch, { advanced: false }))).toBe(toHash(DEFAULT_PATCH))
   })
@@ -25,7 +25,7 @@ describe('links', () => {
   it('still opens version 1 links', () => {
     const link = '#v=1&wave=square&octave=-1&tune=12&filter=bandpass&cutoff=523.3&resonance=7.5&attack=0.2&decay=0.4&sustain=0.35&release=1.5&lfo=volume&rate=6.5&depth=0.8&bypass=amplifier'
     expect(fromHash(link)).toEqual({
-      oscillator: { waveform: 'square', octave: -1, fineTune: 12 },
+      oscillator: { waveform: 'square', octave: -1, fineTune: 12, width: 0.5 },
       filter: { type: 'bandpass', cutoff: 523.3, resonance: 7.5 },
       envelope: { attack: 0.2, decay: 0.4, sustain: 0.35, release: 1.5 },
       lfo: { target: 'volume', rate: 6.5, depth: 0.8 },
@@ -35,6 +35,15 @@ describe('links', () => {
       advanced: false,
       noise: 0,
       second: DEFAULT_PATCH.second,
+      filterEnvelope: { ...DEFAULT_PATCH.filterEnvelope, amount: 0 },
+    })
+    // The first advanced links had no pulse width or filter envelope.
+    expect(fromHash(`${link}&wave2=sine&octave2=1&tune2=5&level2=0.5&noise=0.1`)).toMatchObject({
+      advanced: true,
+      noise: 0.1,
+      second: { waveform: 'sine', octave: 1, fineTune: 5, level: 0.5 },
+      oscillator: { width: 0.5 },
+      filterEnvelope: { amount: 0 },
     })
   })
 

@@ -145,3 +145,12 @@ test('Advanced adds a tab, and never leaves the panel empty', async ({ page }) =
   await expect(page.getByRole('region', { name: 'Oscillator', exact: true })).toBeVisible()
   await expect(page.locator('.panel:visible')).toHaveCount(1)
 })
+
+test('the filter envelope shares the filter\'s tab', async ({ page }) => {
+  await page.getByRole('button', { name: 'Advanced' }).tap()
+  await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Filter' }).tap()
+  const panel = page.getByRole('region', { name: 'Filter envelope' })
+  await panel.getByRole('slider', { name: 'Release' }).tap()
+  await expect(page.getByRole('heading', { name: 'Filter release' })).toBeVisible()
+  await expect(page.locator('.panel:visible')).toHaveCount(2)
+})

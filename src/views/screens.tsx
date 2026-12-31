@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import type { Readings } from '../audio/engine'
 import { FILTER_SWEEP, VIBRATO } from '../audio/synth'
-import { PEAK } from '../audio/voice'
+import { ENVELOPE_SWEEP, PEAK } from '../audio/voice'
 import { midiToFrequency } from '../notes'
 import { audible, type Patch } from '../patch'
 import { decibels, filterResponse, findTrigger, fit, mixShape } from './maths'
@@ -29,12 +29,16 @@ function lfoShift(patch: Patch, { live }: Readings, target: 'pitch' | 'filter') 
   return live && lfo.target === target ? live.lfo.value * lfo.depth * (target === 'pitch' ? VIBRATO : FILTER_SWEEP) : 0
 }
 
-const cutoffNow = (patch: Patch, readings: Readings) => patch.filter.cutoff * ratio(lfoShift(patch, readings, 'filter'))
+/** Where the LFO and the filter envelope have moved the cutoff to. */
+const cutoffNow = (patch: Patch, readings: Readings) => {
+  const envelope = audible(patch).filterEnvelope.amount * (readings.live?.filterEnvelope?.level ?? 0) * ENVELOPE_SWEEP
+  return patch.filter.cutoff * ratio(lfoShift(patch, readings, 'filter') + envelope)
+}
 
 /** The wave at this moment: the first oscillator alone, all the sources mixed, or that mix after the filter. */
 function waveNow(patch: Patch, readings: Readings, where: 'first' | 'mix' | 'filtered') {
   const filtered = where === 'filtered' && !patch.bypass.filter
-  return mixShape(where === 'first' ? { ...patch, advanced: false } : patch, {
+  return mixShape(where === 'first' ? { ...patch, noise: 0, second: { ...patch.second, level: 0 } } : patch, {
     note: midiToFrequency(readings.note),
     bend: lfoShift(patch, readings, 'pitch'),
     cycles: CYCLES,
@@ -49,7 +53,7 @@ const Centre = () => <path className="guide" d={`M0 ${MIDDLE}H${WIDTH}`} />
 export function OscillatorScreen(props: ViewProps) {
   const line = useRef<SVGPathElement>(null)
   useLive(props, (readings) => {
-    line.current?.setAttribute('d', path(waveNow(props.patch, readings, 'first').map(waveY)))
+    line.current?.setAttribute('d', path(fit(waveNow(props.patch, readings, 'first'), 1.1).map(waveY)))
   })
   return (
     <Screen caption="The raw wave" label="Shape of the oscillator's wave" height={HEIGHT}>

@@ -8,8 +8,9 @@ const A4 = 69
 
 /** A plain sine at full volume, with nothing shaping it. */
 const PLAIN: Patch = {
-  oscillator: { waveform: 'sine', octave: 0, fineTune: 0 },
+  oscillator: { waveform: 'sine', octave: 0, fineTune: 0, width: 0.5 },
   filter: { type: 'lowpass', cutoff: 16000, resonance: 0 },
+  filterEnvelope: DEFAULT_PATCH.filterEnvelope,
   envelope: { attack: 0.005, decay: 0.02, sustain: 1, release: 0.02 },
   lfo: { rate: 5, depth: 0, target: 'pitch' },
   volume: 1,
@@ -81,7 +82,7 @@ test('plays the right pitch at the right level', async ({ page }) => {
 })
 
 test('octave and fine tune move the pitch', async ({ page }) => {
-  const patch = { ...PLAIN, oscillator: { waveform: 'sine', octave: -1, fineTune: 50 } as const }
+  const patch = merge(PLAIN, { oscillator: { octave: -1, fineTune: 50 } })
   expect(pitch(between(await render(page, patch), 0.2, 0.7))).toBeCloseTo(220 * 2 ** (50 / 1200), 0)
 })
 
@@ -157,6 +158,47 @@ test('two detuned oscillators drift apart, and the screens show it', async ({ pa
   expect(dot(cut, drawn) / Math.sqrt(dot(cut, cut) * dot(drawn, drawn))).toBeGreaterThan(0.98)
 })
 
+test('pulse width changes the harmonics, and the screens match', async ({ page }) => {
+  const pulse = (width: number) => merge(PLAIN, { advanced: true, oscillator: { waveform: 'square', width }, bypass: { filter: true } })
+  const middle = async (width: number) => between(await render(page, pulse(width)), 0.5, 0.9)
+  const [even, near, quarter] = [await middle(0.5), await middle(0.4999), await middle(0.25)]
+  // Moving off 50% swaps the browser's square for ours, which mustn't be heard.
+  for (const f of [440, 1320, 2200]) expect(strength(near, f) / strength(even, f)).toBeCloseTo(1, 1)
+  // An even square has no second harmonic. A quarter pulse does, but has no fourth.
+  expect(strength(even, 880)).toBeLessThan(0.002)
+  expect(strength(quarter, 880)).toBeGreaterThan(0.08)
+  expect(strength(quarter, 1760)).toBeLessThan(0.002)
+
+  const points = 4 * Math.round(RATE / 440) + 1
+  const drawn = mixShape(pulse(0.25), { note: 440, cycles: ((points - 1) * 440) / RATE, points, elapsed: 0.5 })
+  const heard = quarter.slice(0, points)
+  const dot = (a: number[], b: number[]) => a.reduce((sum, x, i) => sum + x * b[i]!, 0)
+  expect(dot(heard, drawn) / Math.sqrt(dot(heard, heard) * dot(drawn, drawn))).toBeGreaterThan(0.98)
+})
+
+test('the filter envelope opens the filter, or closes it, for each note', async ({ page }) => {
+  const patch = merge(PLAIN, {
+    advanced: true,
+    oscillator: { waveform: 'sawtooth' },
+    filter: { cutoff: 1000 },
+    filterEnvelope: { amount: 0.75, attack: 0.05, decay: 0.3, sustain: 0 },
+  })
+  const bright = async (p: Patch) => {
+    const samples = await render(page, p)
+    // Whole numbers of cycles, so the strong low harmonics don't leak into the measurement.
+    return [between(samples, 0.04, 0.09), between(samples, 0.6, 0.8)].map((part) => strength(part, 4400)) as [number, number]
+  }
+  const [still] = await bright(merge(patch, { filterEnvelope: { amount: 0 } }))
+  const [early, late] = await bright(patch)
+  expect(early).toBeGreaterThan(late * 5)
+  expect(late / still).toBeCloseTo(1, 0)
+  const [closed, open] = await bright(merge(patch, { filter: { cutoff: 6000 }, filterEnvelope: { amount: -0.75 } }))
+  expect(open).toBeGreaterThan(closed * 5)
+  // Without the Advanced switch it does nothing.
+  const [simple] = await bright({ ...patch, advanced: false })
+  expect(simple / still).toBeCloseTo(1, 1)
+})
+
 test('noise has every frequency and no pitch', async ({ page }) => {
   const samples = between(await render(page, merge(PLAIN, { advanced: true, noise: 1, bypass: { filter: true } })), 0.1, 0.9)
   const power = (s: number[]) => s.reduce((sum, x) => sum + x * x, 0) / s.length
@@ -197,6 +239,7 @@ test('the LFO bends pitch, volume or filter', async ({ page }) => {
 const NO_CLICK = 0.013
 const slow = { ...PLAIN, envelope: { attack: 0.3, decay: 0.5, sustain: 0.4, release: 0.1 } }
 const TWO_SINES = merge(PLAIN, { advanced: true, second: { waveform: 'sine', fineTune: 0, level: 1 } })
+const OPENING = merge(PLAIN, { advanced: true, filter: { cutoff: 440 }, filterEnvelope: { attack: 0.1, decay: 0.3, sustain: 0.5 } })
 const cases: [string, Patch, Take][] = [
   ['held note', PLAIN, { stop: 0.50057 }],
   ['released mid-attack', slow, { stop: 0.15057 }],
@@ -208,6 +251,8 @@ const cases: [string, Patch, Take][] = [
   ['filter bypassed', merge(PLAIN, { filter: { cutoff: 440 } }), { change: { at: 0.4, patch: merge(PLAIN, { filter: { cutoff: 440 }, bypass: { filter: true } }) } }],
   ['second oscillator brought in', PLAIN, { change: { at: 0.40057, patch: TWO_SINES } }],
   ['second oscillator switched off', TWO_SINES, { change: { at: 0.40057, patch: { ...TWO_SINES, advanced: false } } }],
+  ['filter envelope turned up', OPENING, { change: { at: 0.10057, patch: merge(OPENING, { filterEnvelope: { amount: 0.9 } }) } }],
+  ['filter envelope switched on', { ...OPENING, advanced: false }, { change: { at: 0.40057, patch: merge(OPENING, { filterEnvelope: { amount: 0.5, sustain: 1 } }) } }],
   ['amplifier bypassed', slow, { change: { at: 0.6, patch: merge(slow, { bypass: { amplifier: true } }) } }],
 ]
 for (const [name, patch, take] of cases) {
@@ -217,7 +262,12 @@ for (const [name, patch, take] of cases) {
     expect(peak(samples)).toBeGreaterThan(0.05)
     // Two sines in step make a taller wave, which is steeper by the same amount.
     const steeper = [patch, take.change?.patch].includes(TWO_SINES) ? Math.SQRT2 : 1
-    expect(biggestJump(samples)).toBeLessThan(NO_CLICK * steeper)
+    // Opening the filter sweeps its gentle peak over the note, so there the wave does get steeper for a
+    // moment. A click would still stand out as a sudden bend: a smooth wave's steps change very little.
+    if (name.startsWith('filter envelope')) {
+      const steps = samples.map((s, i) => s - (samples[i - 1] ?? 0))
+      expect(biggestJump(steps)).toBeLessThan(0.002)
+    } else expect(biggestJump(samples)).toBeLessThan(NO_CLICK * steeper)
   })
 }
 

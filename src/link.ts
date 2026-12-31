@@ -13,7 +13,7 @@ const STAGES = ['filter', 'amplifier', 'lfo'] as const
 
 const short = (value: number) => String(Number(value.toPrecision(4)))
 
-export function toHash({ oscillator, filter, envelope, lfo, bypass, advanced, second, noise }: Patch) {
+export function toHash({ oscillator, filter, envelope, lfo, bypass, advanced, second, noise, filterEnvelope }: Patch) {
   const bypassed = STAGES.filter((stage) => bypass[stage])
   return new URLSearchParams({
     v: VERSION,
@@ -36,6 +36,12 @@ export function toHash({ oscillator, filter, envelope, lfo, bypass, advanced, se
       tune2: short(second.fineTune),
       level2: short(second.level),
       noise: short(noise),
+      width: short(oscillator.width),
+      amount: short(filterEnvelope.amount),
+      attack2: short(filterEnvelope.attack),
+      decay2: short(filterEnvelope.decay),
+      sustain2: short(filterEnvelope.sustain),
+      release2: short(filterEnvelope.release),
     }),
     ...(bypassed.length && { bypass: bypassed.join('.') }),
   }).toString()
@@ -54,13 +60,14 @@ export function fromHash(hash: string): Patch | undefined {
   const choice = <T extends string>(name: string, options: readonly T[], fallback: T) =>
     options.find((option) => option === params.get(name)) ?? fallback
 
-  const { oscillator, second, filter, envelope, lfo } = DEFAULT_PATCH
+  const { oscillator, second, filter, filterEnvelope, envelope, lfo } = DEFAULT_PATCH
   const bypassed = params.get('bypass')?.split('.') ?? []
   return merge(DEFAULT_PATCH, {
     oscillator: {
       waveform: choice('wave', WAVEFORMS, oscillator.waveform),
       octave: Math.round(number('octave', RANGES.octave, oscillator.octave)),
       fineTune: number('tune', RANGES.fineTune, oscillator.fineTune),
+      width: number('width', RANGES.width, oscillator.width),
     },
     second: {
       waveform: choice('wave2', WAVEFORMS, second.waveform),
@@ -74,6 +81,13 @@ export function fromHash(hash: string): Patch | undefined {
       type: choice('filter', FILTER_TYPES, filter.type),
       cutoff: number('cutoff', RANGES.cutoff, filter.cutoff),
       resonance: number('resonance', RANGES.resonance, filter.resonance),
+    },
+    filterEnvelope: {
+      amount: number('amount', RANGES.amount, filterEnvelope.amount),
+      attack: number('attack2', RANGES.attack, filterEnvelope.attack),
+      decay: number('decay2', RANGES.decay, filterEnvelope.decay),
+      sustain: number('sustain2', RANGES.sustain, filterEnvelope.sustain),
+      release: number('release2', RANGES.release, filterEnvelope.release),
     },
     envelope: {
       attack: number('attack', RANGES.attack, envelope.attack),

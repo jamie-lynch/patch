@@ -31,6 +31,13 @@ const LFO_ON = { bypass: { lfo: false } } satisfies Change
 /** Two saws, ready to compare settings of the second. */
 const TWO = { advanced: true, noise: 0 } satisfies Change
 
+/** A low cutoff, so there's room for the filter envelope to open it. */
+const SWEEP = {
+  advanced: true,
+  filter: { type: 'lowpass', cutoff: 300, resonance: 6 },
+  bypass: { filter: false, amplifier: false, lfo: false },
+} satisfies Change
+
 const PRESET_EXPLANATIONS: Record<`preset-${PresetName}`, Explanation> = {
   'preset-Classic': {
     title: 'Classic',
@@ -118,13 +125,90 @@ export const EXPLANATIONS = {
   },
   advanced: {
     title: 'More to mix',
-    what: 'You now have a second oscillator and some noise. They join the first oscillator on the way into the filter, and the rest of the synth works as before.',
-    listen: 'Both start silent, so turn up Level or Noise to bring them in.',
+    what: 'A second oscillator and noise now join the first on the way into the filter. The filter has an envelope of its own, and square waves have a pulse width.',
+    listen: 'Everything starts at zero. Turn up Level, Noise or Amount to hear what each one adds.',
     tryThis: {
       label: 'Hear one oscillator, then two',
       steps: [0, 0.9].map((level) => ({ ...TWO, second: { waveform: 'sawtooth', octave: 0, fineTune: 12, level } })),
       stages: ['second', 'second'],
       hold: 1.6,
+    },
+  },
+  width: {
+    title: 'Pulse width',
+    what: 'Sets how much of each cycle a square wave spends up. At 50% it’s even. Narrower than that, the harmonics that a square leaves out come back.',
+    listen: 'It goes from hollow to thin and nasal as it narrows.',
+    tryThis: {
+      label: 'Narrow it in steps',
+      steps: [0.5, 0.3, 0.15, 0.06].map((width) => ({ advanced: true, oscillator: { waveform: 'square', width } })),
+      restore: true,
+    },
+  },
+  amount: {
+    title: 'Filter envelope amount',
+    what: 'Sets how far each note moves the cutoff, and which way. Above zero the filter opens and closes again. Below zero it does the opposite.',
+    listen: 'The start of each note gets a “wow” or a “pew”, which makes it sound played rather than switched on.',
+    tryThis: {
+      label: 'Turn it up in steps',
+      steps: [0, 0.4, 0.8].map((amount) => ({ ...SWEEP, filterEnvelope: { amount, attack: 0.005, decay: 0.4, sustain: 0 } })),
+      stages: ['filter', 'filter', 'filter'],
+      restore: true,
+    },
+  },
+  attack2: {
+    title: 'Filter attack',
+    what: 'How long the filter takes to get to the far end of its movement at the start of a note.',
+    listen: 'A short attack is a snap. A slightly longer one sounds like a trumpet, which gets brighter as the player blows harder.',
+    tryThis: {
+      label: 'Make some brass',
+      steps: [
+        {
+          ...SWEEP,
+          oscillator: { waveform: 'sawtooth', octave: 0 },
+          filter: { type: 'lowpass', cutoff: 400, resonance: 2 },
+          filterEnvelope: { amount: 0.65, attack: 0.12, decay: 0.4, sustain: 0.6, release: 0.2 },
+          envelope: { attack: 0.03, decay: 0.2, sustain: 0.9, release: 0.15 },
+        },
+      ],
+      hold: 1.2,
+      chord: true,
+    },
+  },
+  decay2: {
+    title: 'Filter decay',
+    what: 'How long the filter takes to move back to its sustain level.',
+    listen: 'Short is a click or a pluck. Long is a slow “wow”.',
+    tryThis: {
+      label: 'Compare short and long',
+      steps: [0.1, 0.9].map((decay) => ({ ...SWEEP, filterEnvelope: { amount: 0.8, attack: 0.005, decay, sustain: 0 } })),
+      hold: 1.3,
+      restore: true,
+    },
+  },
+  sustain2: {
+    title: 'Filter sustain',
+    what: 'How much of the movement is left while you hold the key. At 0% the filter goes all the way back to the cutoff.',
+    listen: 'Higher levels leave held notes brighter.',
+    tryThis: {
+      label: 'Compare low and high',
+      steps: [0, 0.7].map((sustain) => ({ ...SWEEP, filterEnvelope: { amount: 0.8, attack: 0.005, decay: 0.3, sustain } })),
+      hold: 1.3,
+      restore: true,
+    },
+  },
+  release2: {
+    title: 'Filter release',
+    what: 'How long the filter takes to move back after you let go.',
+    listen: 'You only hear it if the note itself is still fading, so it goes with a long release in the amplifier.',
+    tryThis: {
+      label: 'Compare short and long',
+      steps: [0.05, 1.5].map((release) => ({
+        ...SWEEP,
+        filterEnvelope: { amount: 0.8, attack: 0.005, decay: 0.3, sustain: 1, release },
+        envelope: { attack: 0.005, sustain: 0.8, release: 1.5 },
+      })),
+      hold: 0.5,
+      restore: true,
     },
   },
   waveform2: {

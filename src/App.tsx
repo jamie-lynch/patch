@@ -8,7 +8,7 @@ import { fromHash } from './link'
 import { firstNote, MAX_OCTAVE, MIN_OCTAVE, noteName, OCTAVE_DOWN, OCTAVE_UP } from './notes'
 import { Explained, Guide, GuideContext } from './Guide'
 import { STAGES, type Stage, type Topic } from './guide'
-import { DEFAULT_PATCH, merge, type Change, type FilterType, type LfoTarget, type Patch, type Waveform } from './patch'
+import { audible, DEFAULT_PATCH, merge, type Change, type FilterType, type LfoTarget, type Patch, type Waveform } from './patch'
 import { Piano } from './Piano'
 import { PRESET_NAMES, presetOf, PRESETS, type PresetName } from './presets'
 import { RANGES } from './range'
@@ -80,7 +80,7 @@ export function App() {
   const [topic, setTopic] = useState<Topic>(() => (fromHash(location.hash) ? 'shared' : 'start'))
   const label = useKeyLabels()
 
-  const { oscillator, second, filter, envelope, lfo, bypass, advanced } = patch
+  const { oscillator, second, filter, filterEnvelope, envelope, lfo, bypass, advanced } = patch
   // The second oscillator's panel goes away with the Advanced switch, whatever turned that off.
   const shown = stage === 'second' && !advanced ? 'oscillator' : stage
   // Notes from examples don't count towards a lesson's task.
@@ -140,7 +140,7 @@ export function App() {
     demo.stop()
     setPatch((now) => merge(now, change))
   }
-  type Section = 'oscillator' | 'second' | 'filter' | 'envelope' | 'lfo'
+  type Section = 'oscillator' | 'second' | 'filter' | 'filterEnvelope' | 'envelope' | 'lfo'
   /** Makes a change handler for one setting, such as set('filter', 'cutoff'). */
   const set =
     <S extends Section, K extends keyof Patch[S]>(section: S, key: K) =>
@@ -158,9 +158,9 @@ export function App() {
   }
   const choosePreset = (name: PresetName) => {
     setTopic(`preset-${name}`)
-    const { oscillator, second, noise, filter, envelope, lfo, bypass } = PRESETS[name]
+    const { oscillator, second, noise, filter, filterEnvelope, envelope, lfo, bypass } = PRESETS[name]
     // Keeps your volume, because a sudden jump in loudness is unpleasant.
-    const steps = [{ oscillator, second, noise, filter, envelope, lfo, bypass }]
+    const steps = [{ oscillator, second, noise, filter, filterEnvelope, envelope, lfo, bypass }]
     const sustained = name === 'Pad' || name === 'Organ'
     demo.play({ steps, chord: sustained, hold: sustained || name === 'Wobble' ? 1.8 : 0.7 }, firstNote(octave))
   }
@@ -293,6 +293,9 @@ export function App() {
               <p aria-live="polite">{WAVE_NOTES[oscillator.waveform]}</p>
               <Slider label="Octave" topic="octave" range={RANGES.octave} value={oscillator.octave} onChange={set('oscillator', 'octave')} />
               <Slider label="Fine tune" topic="fineTune" range={RANGES.fineTune} value={oscillator.fineTune} onChange={set('oscillator', 'fineTune')} />
+              {advanced && oscillator.waveform === 'square' && (
+                <Slider label="Pulse width" topic="width" range={RANGES.width} value={oscillator.width} onChange={set('oscillator', 'width')} />
+              )}
             </Panel>
 
             <Panel title="Filter" current={shown === 'filter'} bypass={bypassing('filter', 'bypassFilter')}>
@@ -309,6 +312,11 @@ export function App() {
             <Panel title="Amplifier" current={shown === 'amplifier'} bypass={bypassing('amplifier', 'bypassAmplifier')}>
               <EnvelopeGraph
                 {...view}
+                caption="Volume over the life of a note"
+                label="Volume envelope"
+                envelope={audible(patch).envelope}
+                progress={(live) => live.envelope}
+                fixed={bypass.amplifier}
                 onGrab={(handle) => guide.setTopic(handle === 'decay' ? 'sustain' : handle)}
                 onChange={(change) => edit({ envelope: change })}
               />
@@ -347,6 +355,33 @@ export function App() {
               <div>
                 <Slider label="Octave" topic="octave2" range={RANGES.octave} value={second.octave} onChange={set('second', 'octave')} />
                 <Slider label="Noise" topic="noise" range={RANGES.noise} value={patch.noise} onChange={(noise) => edit({ noise })} />
+              </div>
+            </Panel>
+          )}
+
+          {/* On phones this shares the filter's tab, since there's no room for another. */}
+          {advanced && (
+            <Panel title="Filter envelope" current={shown === 'filter'} className={bypass.filter ? 'second bypassed' : 'second'}>
+              <EnvelopeGraph
+                {...view}
+                caption="Cutoff over the life of a note"
+                label="Filter envelope"
+                envelope={filterEnvelope}
+                progress={(live) => live.filterEnvelope}
+                onGrab={(handle) => guide.setTopic(handle === 'decay' ? 'sustain2' : `${handle}2`)}
+                onChange={(change) => edit({ filterEnvelope: change })}
+              />
+              <div>
+                <Slider label="Amount" topic="amount" range={RANGES.amount} value={filterEnvelope.amount} onChange={set('filterEnvelope', 'amount')} />
+                <p>Opens the filter as each note starts, then lets it close. Below zero, it closes first.</p>
+              </div>
+              <div>
+                <Slider label="Attack" topic="attack2" range={RANGES.attack} value={filterEnvelope.attack} onChange={set('filterEnvelope', 'attack')} />
+                <Slider label="Decay" topic="decay2" range={RANGES.decay} value={filterEnvelope.decay} onChange={set('filterEnvelope', 'decay')} />
+              </div>
+              <div>
+                <Slider label="Sustain" topic="sustain2" range={RANGES.sustain} value={filterEnvelope.sustain} onChange={set('filterEnvelope', 'sustain')} />
+                <Slider label="Release" topic="release2" range={RANGES.release} value={filterEnvelope.release} onChange={set('filterEnvelope', 'release')} />
               </div>
             </Panel>
           )}

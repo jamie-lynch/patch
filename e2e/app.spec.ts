@@ -66,6 +66,8 @@ test('every control works without errors while playing', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.getByRole('button', { name: 'Advanced' }).click()
+  await page.getByRole('group', { name: 'Waveform', exact: true }).getByRole('button', { name: 'Square' }).click()
+  await expect(page.getByRole('slider', { name: 'Pulse width' })).toBeVisible()
   await page.keyboard.down('a')
   for (const slider of await page.getByRole('slider').all()) {
     for (const end of ['max', 'min']) await slider.fill((await slider.getAttribute(end))!)
@@ -75,7 +77,7 @@ test('every control works without errors while playing', async ({ page }) => {
     await expect(choice).toHaveAttribute('aria-pressed', 'true')
   }
   // Enough quick notes to push out the oldest ones still fading.
-  await page.getByRole('slider', { name: 'Release' }).fill('200')
+  await page.getByRole('slider', { name: 'Release' }).first().fill('200')
   for (let i = 0; i < 2; i++) for (const key of 'sdfghjkl') await page.keyboard.press(key)
   expect(errors).toEqual([])
 })
@@ -440,4 +442,32 @@ test('the Advanced switch adds a second oscillator and noise', async ({ page, co
   await expect(level).toHaveValue('80')
   await page.getByRole('group', { name: 'Presets' }).getByRole('button', { name: 'Organ' }).click()
   await expect(level).toHaveValue('0')
+})
+
+test('the filter envelope moves the filter curve with each note', async ({ page }) => {
+  await page.getByRole('button', { name: 'Advanced' }).click()
+  const panel = page.getByRole('region', { name: 'Filter envelope' })
+  const curve = screen(page, /lets through/)
+  await panel.getByRole('slider', { name: 'Sustain' }).fill('100')
+  const resting = await curve.getAttribute('d')
+  await panel.getByRole('slider', { name: 'Amount' }).click()
+  await panel.getByRole('slider', { name: 'Amount' }).fill('150')
+  await expect(page.getByRole('heading', { name: 'Filter envelope amount' })).toBeVisible()
+  await expect(curve).toHaveAttribute('d', resting!)
+  await page.keyboard.down('a')
+  await expect(curve).not.toHaveAttribute('d', resting!)
+  await expect(panel.locator('.now')).toBeVisible()
+  await page.keyboard.up('a')
+  await expect(curve).toHaveAttribute('d', resting!)
+
+  // Its graph can be dragged too, without touching the amplifier's envelope.
+  const amplifier = page.getByRole('region', { name: 'Amplifier' }).getByRole('slider', { name: 'Attack' })
+  const before = await amplifier.inputValue()
+  const handle = (await panel.locator('[data-handle=attack]').boundingBox())!
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(handle.x + handle.width / 2 + 30, handle.y + handle.height / 2, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(() => panel.getByRole('slider', { name: 'Attack' }).inputValue().then(Number)).toBeGreaterThan(40)
+  await expect(amplifier).toHaveValue(before)
 })

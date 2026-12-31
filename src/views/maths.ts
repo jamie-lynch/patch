@@ -1,4 +1,5 @@
-import { mixOf, type Patch, type Waveform } from '../patch'
+import { audible, mixOf, type Patch, type Waveform } from '../patch'
+import { pulseHarmonic } from '../pulse'
 
 const SAMPLE_RATE = 48000
 const HIGHEST_AUDIBLE = 20000
@@ -57,11 +58,13 @@ const UNFILTERED = (): Response => ({ re: 1, im: 0 })
 /** The shape of a wave over some number of cycles, optionally after a filter. */
 export function waveShape(
   waveform: Waveform,
-  { frequency, cycles, from = 0, points, filter = UNFILTERED }: {
+  { frequency, cycles, from = 0, width = 0.5, points, filter = UNFILTERED }: {
     frequency: number
     cycles: number
     /** How far through a cycle to begin, from 0 to 1. */
     from?: number
+    /** For a square wave, how much of each cycle it's up. */
+    width?: number
     points: number
     filter?: (frequency: number) => Response
   },
@@ -71,12 +74,16 @@ export function waveShape(
   for (let n = 1; n <= count; n++) {
     const x = (Math.PI * n) / (count + 1)
     // Fading the highest harmonics avoids drawing ripples that are only there because we stop at `count`.
-    const strength = harmonic(waveform, n) * (count > 1 ? Math.sin(x) / x : 1)
-    if (strength === 0) continue
+    const fade = count > 1 ? Math.sin(x) / x : 1
+    const pulse = waveform === 'square' && width !== 0.5
+    const { sin, cos } = pulse ? pulseHarmonic(n, width) : { sin: harmonic(waveform, n), cos: 0 }
+    if (sin === 0 && cos === 0) continue
     const { re, im } = filter(n * frequency)
+    const a = fade * (sin * re - cos * im)
+    const b = fade * (sin * im + cos * re)
     for (let i = 0; i < points; i++) {
       const phase = 2 * Math.PI * n * (from + (cycles * i) / (points - 1))
-      shape[i]! += strength * (re * Math.sin(phase) + im * Math.cos(phase))
+      shape[i]! += a * Math.sin(phase) + b * Math.cos(phase)
     }
   }
   return shape
@@ -140,11 +147,11 @@ export function mixShape(patch: Patch, { note, bend = 0, cycles, points, elapsed
   elapsed: number
   filter?: (frequency: number) => Response
 }) {
-  const { oscillator, second } = patch
+  const { oscillator, second } = audible(patch)
   const mix = mixOf(patch)
   const ratio = ({ octave, fineTune }: { octave: number; fineTune: number }) => 2 ** (octave + (fineTune + bend) / 1200)
   const shapes: [number, number[]][] = []
-  if (mix.first > 1e-6) shapes.push([mix.first, waveShape(oscillator.waveform, { frequency: note * ratio(oscillator), cycles: cycles * ratio(oscillator), points, filter })])
+  if (mix.first > 1e-6) shapes.push([mix.first, waveShape(oscillator.waveform, { frequency: note * ratio(oscillator), cycles: cycles * ratio(oscillator), width: oscillator.width, points, filter })])
   if (mix.second > 1e-6) {
     // Two oscillators slightly out of tune drift apart and back together. The drawing starts where the
     // first begins a cycle, so this is where the second has got to by then. Counting cycles in groups

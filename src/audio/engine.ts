@@ -22,6 +22,8 @@ export interface Readings {
     elapsed: number
     /** The latest note's envelope, until it has faded out. */
     envelope: EnvelopeProgress | undefined
+    /** The same for its filter envelope, if it has one. */
+    filterEnvelope: EnvelopeProgress | undefined
     /** The sound itself, as sent to the speakers. */
     output: AnalyserNode
   }
@@ -129,7 +131,8 @@ export class SynthEngine {
     lfo.getFloatTimeDomainData(this.#lfoSamples)
     const before = this.#lfoSamples[0]!
     const value = this.#lfoSamples.at(-1)!
-    return { note, live: { lfo: { value, rising: value >= before }, elapsed: voice?.elapsed(ctx.currentTime) ?? 0, envelope: voice?.progress(ctx.currentTime), output } }
+    const now = ctx.currentTime
+    return { note, live: { lfo: { value, rising: value >= before }, elapsed: voice?.elapsed(ctx.currentTime) ?? 0, envelope: voice?.progress(now), filterEnvelope: voice?.filterProgress(now), output } }
   }
 
   /** Browsers block audio until the user interacts, so this runs on every note. */
