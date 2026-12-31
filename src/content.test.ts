@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EXPLANATIONS, type Explanation } from './guide'
 import { audible, DEFAULT_PATCH, merge, mixOf, type Patch } from './patch'
-import { presetOf, PRESET_NAMES, PRESETS } from './presets'
+import { presetOf, PRESET_NAMES, PRESETS, SIMPLE_PRESETS } from './presets'
 import { RANGES, toPosition, toValue, type Range } from './range'
 
 /** Checks that every setting sits where its slider can show it. */
@@ -22,10 +22,21 @@ describe('presets', () => {
     expect(presetOf(PRESETS[name])).toBe(name)
     expect(presetOf(merge(PRESETS[name], { volume: 0.1, bypass: { filter: true } }))).toBe(name)
     expect(presetOf(merge(PRESETS[name], { filter: { cutoff: 4321 } }))).toBeUndefined()
-    // The advanced settings only count while they can be heard.
+  })
+
+  it.each(SIMPLE_PRESETS)('%s ignores the advanced settings until they’re switched on', (name) => {
     expect(presetOf(merge(PRESETS[name], { second: { level: 1 }, oscillator: { width: 0.2 }, filterEnvelope: { amount: 1 } }))).toBe(name)
     expect(presetOf(merge(PRESETS[name], { filterEnvelope: { amount: 1 }, advanced: true }))).toBeUndefined()
     expect(presetOf(merge(PRESETS[name], { second: { level: 1 }, advanced: true }))).toBeUndefined()
+  })
+
+  it('advanced ones need the advanced controls', () => {
+    const advanced = PRESET_NAMES.filter((name) => !SIMPLE_PRESETS.includes(name))
+    expect(advanced.length).toBeGreaterThan(0)
+    for (const name of advanced) {
+      expect(PRESETS[name].advanced).toBe(true)
+      expect(presetOf(merge(PRESETS[name], { advanced: false }))).toBeUndefined()
+    }
   })
 })
 

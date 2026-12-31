@@ -119,7 +119,8 @@ export function FilterCurveScreen(props: ViewProps) {
   )
 }
 
-export function ScopeScreen(props: ViewProps) {
+/** The small version goes beside the keys, repeating the Output panel's. */
+export function ScopeScreen({ small, ...props }: ViewProps & { small?: boolean }) {
   const line = useRef<SVGPathElement>(null)
   const hint = useRef<SVGTextElement>(null)
   const samples = useRef<Float32Array<ArrayBuffer> | null>(null)
@@ -136,12 +137,14 @@ export function ScopeScreen(props: ViewProps) {
     line.current?.setAttribute('d', path(fit(shape, 1.1).map(waveY)))
   })
   return (
-    <Screen caption="The sound you hear, live" label="Live shape of the sound" height={HEIGHT}>
+    <Screen caption={small ? 'Output' : 'The sound you hear, live'} label="Live shape of the sound" height={HEIGHT}>
       <Centre />
       <path ref={line} />
-      <text ref={hint} x={WIDTH / 2} y={MIDDLE - 14}>
-        Play a key
-      </text>
+      {!small && (
+        <text ref={hint} x={WIDTH / 2} y={MIDDLE - 14}>
+          Play a key
+        </text>
+      )}
     </Screen>
   )
 }

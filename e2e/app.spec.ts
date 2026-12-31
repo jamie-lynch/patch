@@ -17,7 +17,7 @@ test('plays while a computer key is held, then goes silent', async ({ page }) =>
 })
 
 test('plays with the mouse, even when released off the key', async ({ page }) => {
-  await page.getByRole('button', { name: 'E4', exact: true }).hover({ position: { x: 20, y: 160 } })
+  await page.getByRole('button', { name: 'E4', exact: true }).hover({ position: { x: 20, y: 100 } })
   await page.mouse.down()
   await expect.poll(() => read(page, 'level')).toBeGreaterThan(0.02)
   await page.mouse.move(5, 5)
@@ -470,4 +470,45 @@ test('the filter envelope moves the filter curve with each note', async ({ page 
   await page.mouse.up()
   await expect.poll(() => panel.getByRole('slider', { name: 'Attack' }).inputValue().then(Number)).toBeGreaterThan(40)
   await expect(amplifier).toHaveValue(before)
+})
+
+test('the keys and the output stay in view, unless you\'d rather they didn\'t', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const piano = page.getByRole('group', { name: 'Piano keys' })
+  const monitor = page.locator('.monitor path').last()
+  const output = page.getByRole('img', { name: 'Live shape of the sound' })
+  await expect(output).toBeInViewport({ ratio: 1 })
+  await expect(piano).toBeInViewport({ ratio: 0.95 })
+
+  // Further down, the small screen takes over from the big one.
+  await page.getByRole('button', { name: 'Advanced' }).click()
+  await page.getByRole('slider', { name: 'Rate' }).focus()
+  await page.mouse.wheel(0, 900)
+  await expect(output).not.toBeInViewport()
+  await expect(piano).toBeInViewport({ ratio: 0.95 })
+  const resting = await monitor.getAttribute('d')
+  await page.keyboard.down('a')
+  await expect(monitor).toBeInViewport()
+  await expect(monitor).not.toHaveAttribute('d', resting!)
+  await page.keyboard.up('a')
+
+  const keep = page.getByRole('button', { name: 'Keep keys in view' })
+  await keep.click()
+  await expect(keep).toHaveAttribute('aria-pressed', 'false')
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'patch' })).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(piano).not.toBeInViewport()
+})
+
+test('Advanced adds presets that use its controls', async ({ page }) => {
+  const presets = page.getByRole('group', { name: 'Presets' })
+  await expect(presets.getByRole('button')).toHaveCount(6)
+  await page.getByRole('button', { name: 'Advanced' }).click()
+  await presets.getByRole('button', { name: 'Clav' }).click()
+  await expect(page.getByRole('slider', { name: 'Pulse width' })).toBeVisible()
+  await expect(presets.getByRole('button', { name: 'Clav' })).toHaveAttribute('aria-pressed', 'true')
+  await presets.getByRole('button', { name: 'Classic' }).click()
+  await expect(page.getByRole('slider', { name: 'Amount' })).toHaveValue('100')
+  await expect(presets.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
 })

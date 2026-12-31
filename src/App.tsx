@@ -10,12 +10,13 @@ import { Explained, Guide, GuideContext } from './Guide'
 import { STAGES, type Stage, type Topic } from './guide'
 import { audible, DEFAULT_PATCH, merge, type Change, type FilterType, type LfoTarget, type Patch, type Waveform } from './patch'
 import { Piano } from './Piano'
-import { PRESET_NAMES, presetOf, PRESETS, type PresetName } from './presets'
+import { PRESET_NAMES, presetOf, PRESETS, SIMPLE_PRESETS, type PresetName } from './presets'
 import { RANGES } from './range'
 import { Share } from './Share'
 import { TaskList } from './TaskPanel'
 import { useChallenge } from './useChallenge'
 import { useDemo } from './useDemo'
+import { useDocked } from './useDocked'
 import { useKeyLabels } from './useKeyLabels'
 import { useLesson } from './useLesson'
 import { useSynth } from './useSynth'
@@ -37,7 +38,18 @@ const WAVES = {
   square: wave('Square', 'M2 12V3H20V21H38V12'),
 }
 const FILTERS = { lowpass: 'Low', highpass: 'High', bandpass: 'Band' }
-const PRESET_LABELS = Object.fromEntries(PRESET_NAMES.map((name) => [name, name])) as Record<PresetName, string>
+const labels = (names: PresetName[]) => Object.fromEntries(names.map((name) => [name, name])) as Record<PresetName, string>
+const SIMPLE_LABELS = labels(SIMPLE_PRESETS)
+const ALL_LABELS = labels(PRESET_NAMES)
+/** How to play a preset when it's chosen. The rest get one short note. */
+const SHOWN_OFF: Partial<Record<PresetName, { hold: number; chord?: boolean }>> = {
+  Pad: { hold: 1.8, chord: true },
+  Organ: { hold: 1.8, chord: true },
+  Wobble: { hold: 1.8 },
+  Brass: { hold: 1, chord: true },
+  Lead: { hold: 1.5 },
+  Wind: { hold: 3.5 },
+}
 const TARGETS = { pitch: 'Pitch', filter: 'Filter', volume: 'Volume' }
 
 const WAVE_NOTES: Record<Waveform, string> = {
@@ -79,6 +91,7 @@ export function App() {
   const demo = useDemo({ engine, patch, setPatch, setStage, noteOn, noteOff })
   const [topic, setTopic] = useState<Topic>(() => (fromHash(location.hash) ? 'shared' : 'start'))
   const label = useKeyLabels()
+  const [docked, setDocked] = useDocked()
 
   const { oscillator, second, filter, filterEnvelope, envelope, lfo, bypass, advanced } = patch
   // The second oscillator's panel goes away with the Advanced switch, whatever turned that off.
@@ -160,9 +173,9 @@ export function App() {
     setTopic(`preset-${name}`)
     const { oscillator, second, noise, filter, filterEnvelope, envelope, lfo, bypass } = PRESETS[name]
     // Keeps your volume, because a sudden jump in loudness is unpleasant.
+    // Choosing a simple one leaves the Advanced switch as it is.
     const steps = [{ oscillator, second, noise, filter, filterEnvelope, envelope, lfo, bypass }]
-    const sustained = name === 'Pad' || name === 'Organ'
-    demo.play({ steps, chord: sustained, hold: sustained || name === 'Wobble' ? 1.8 : 0.7 }, firstNote(octave))
+    demo.play({ steps, hold: 0.7, ...SHOWN_OFF[name] }, firstNote(octave))
   }
 
   // During a lesson the marked control is the one the task needs, not the last one touched.
@@ -260,7 +273,7 @@ export function App() {
           ) : (
             <div className="presets">
               <h2>Presets</h2>
-              <Choice label="Presets" options={PRESET_LABELS} value={presetOf(patch)} onChange={choosePreset} />
+              <Choice label="Presets" options={advanced ? ALL_LABELS : SIMPLE_LABELS} value={presetOf(patch)} onChange={choosePreset} />
               <Share patch={patch} />
             </div>
           )}
@@ -412,10 +425,19 @@ export function App() {
             />
           )}
 
-          <Piano octave={octave} held={sounding ? new Map(held).set('audition', sounding.note) : held} noteOn={noteOn} noteOff={noteOff} label={label} />
+          {/* Stays at the bottom of the window, so the keys and the output are always in view. */}
+          <div className={docked ? 'dock docked' : 'dock'}>
+            <Piano octave={octave} held={sounding ? new Map(held).set('audition', sounding.note) : held} noteOn={noteOn} noteOff={noteOff} label={label} />
+            <div className="monitor" aria-hidden="true">
+              <ScopeScreen {...view} small />
+            </div>
+          </div>
 
           <div className="keyboard-octave">
             <p>Lowest key: {noteName(firstNote(octave))}</p>
+            <button type="button" className="keep" aria-pressed={docked} onClick={() => setDocked(!docked)}>
+              Keep keys in view
+            </button>
             <button type="button" disabled={octave === MIN_OCTAVE} onClick={() => shiftOctave(-1)}>
               Keys down <kbd>{label(OCTAVE_DOWN)}</kbd>
             </button>

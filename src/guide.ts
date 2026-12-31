@@ -75,6 +75,30 @@ const PRESET_EXPLANATIONS: Record<`preset-${PresetName}`, Explanation> = {
     listen: 'Watch the filter curve swing as you hear the tone open and close.',
     tryThis: { label: 'Wobble faster', steps: [{ ...LFO_ON, lfo: { rate: 7 } }], hold: 1.8 },
   },
+  'preset-Brass': {
+    title: 'Brass',
+    what: 'Two saw waves, with the filter envelope opening the filter as each note starts. Real brass gets brighter as the player blows harder, and this copies that.',
+    listen: 'Notice the “wah” at the front of each note. Try short stabs as well as long notes.',
+    tryThis: { label: 'Take the “wah” away', steps: [{ ...FILTER_ON, advanced: true, filterEnvelope: { amount: 0 } }], hold: 1.2, chord: true },
+  },
+  'preset-Lead': {
+    title: 'Lead',
+    what: 'Two saw waves, slightly out of tune with each other, so one note sounds like several players.',
+    listen: 'Hold a note and hear it shimmer as the waves drift in and out of step.',
+    tryThis: { label: 'Take the second one away', steps: [{ advanced: true, second: { level: 0 } }], hold: 1.5 },
+  },
+  'preset-Clav': {
+    title: 'Clav',
+    what: 'A narrow pulse wave with a quick snap from the filter envelope. It’s named after the clavinet, the funky electric keyboard of the 1970s.',
+    listen: 'It’s thin and nasal, so it cuts through. Short, choppy notes suit it best.',
+    tryThis: { label: 'Widen the pulse', steps: [{ advanced: true, oscillator: { waveform: 'square', width: 0.5 } }], hold: 0.7 },
+  },
+  'preset-Wind': {
+    title: 'Wind',
+    what: 'Nothing but noise. The filter takes off the hiss, its resonance adds the howl, and the LFO moves both slowly up and down.',
+    listen: 'Every key sounds the same, because noise has no pitch. Move Cutoff to change the weather.',
+    tryThis: { label: 'Whistle through a gap', steps: [{ ...FILTER_ON, advanced: true, filter: { type: 'bandpass', resonance: 20 } }], hold: 3 },
+  },
 }
 
 export const EXPLANATIONS = {
@@ -259,7 +283,7 @@ export const EXPLANATIONS = {
         {
           advanced: true,
           noise: 1,
-          filter: { type: 'bandpass', cutoff: 700, resonance: 14 },
+          filter: { type: 'lowpass', cutoff: 1000, resonance: 14 },
           envelope: { attack: 0.8, decay: 0.5, sustain: 1, release: 1.5 },
           lfo: { target: 'filter', rate: 0.3, depth: 0.35 },
           bypass: { filter: false, amplifier: false, lfo: false },

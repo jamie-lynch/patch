@@ -30,7 +30,7 @@ button { touch-action: manipulation; font: inherit; font-weight: 600; color: inh
 .synth { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; padding: 16px; background: var(--case); border-radius: 14px; box-shadow: 0 12px 0 #a92a19; }
 /* The signal path: panels in the order the sound travels, joined by a cable. */
 .stages { display: none; }
-.presets, .stages, .path, .piano, .keyboard-octave { grid-column: 1 / -1; }
+.presets, .stages, .path, .piano, .dock, .keyboard-octave { grid-column: 1 / -1; }
 .presets { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
 /* Wide enough for "Copied", so the row doesn't shift. */
 .share { min-width: 86px; min-height: 44px; background: var(--yellow); border: 1.5px solid var(--ink); border-radius: 8px; }
@@ -38,6 +38,7 @@ button { touch-action: manipulation; font: inherit; font-weight: 600; color: inh
 .link { flex-basis: 100%; font-weight: 600; }
 .link input { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 8px; font: inherit; }
 .presets .choice { flex: 1; grid-template-columns: repeat(6, 1fr); }
+.presets .choice:has(button:nth-child(7)) { grid-template-columns: repeat(5, 1fr); }
 
 .path { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
 .panel { position: relative; padding: 14px; background: var(--panel); border-radius: 10px; }
@@ -177,10 +178,22 @@ input[type='range'] { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0;
 .key.on { background: var(--yellow); color: var(--ink); }
 .key:focus-visible { z-index: 2; }
 
+/* The keys, with a small output screen beside them for when the big one is out of sight. */
+.dock { display: grid; grid-template-columns: 1fr 220px; gap: 16px; align-items: center; background: var(--case); }
+.dock .piano { grid-column: auto; }
+.monitor .screen { margin: 0; }
+.monitor figcaption { text-align: center; }
+.docked { position: sticky; bottom: 0; z-index: 4; padding: 8px 0; box-shadow: 0 -4px 0 #0002; }
+.docked .piano { height: 124px; }
+
 .keyboard-octave { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .keyboard-octave p { margin: 0 auto 0 0; }
+.keyboard-octave .keep[aria-pressed='true'] { background: var(--yellow); }
 .keyboard-octave button:disabled { opacity: 0.45; cursor: default; }
 kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px; font: inherit; font-size: 13px; }
+
+/* Stops a focused control hiding behind the docked keys. */
+html:has(.docked) { scroll-padding-bottom: 160px; }
 
 /* Keeps the instructions in view while you scroll to a control lower down. */
 @media (min-width: 601px) and (min-height: 700px) {
@@ -192,12 +205,14 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   .second { grid-template-columns: repeat(2, 1fr); }
   .path .panel:nth-child(2)::after { display: none; }
   .synth { grid-template-columns: 1fr; }
+  .dock { grid-template-columns: 1fr; }
+  .monitor { display: none; }
 }
 
 /* Phones, either way up: one panel at a time, with the piano always in reach. */
 @media (max-width: 600px), (max-height: 500px) {
   /* Stops a focused control hiding behind the docked guide and piano. */
-  html { scroll-padding-bottom: 190px; }
+  html, html:has(.docked) { scroll-padding-bottom: 190px; }
   main { padding: 12px 10px; }
   h1 { font-size: 30px; }
   .title { gap: 6px; }
@@ -261,7 +276,10 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   .learning .piano { order: 2; }
   .learning .keyboard-octave { order: 3; }
 
-  .piano { position: sticky; bottom: 0; z-index: 3; height: 132px; }
+  /* The keys always dock here, so there's no choice to offer. */
+  .dock { display: contents; }
+  .monitor, .keep { display: none; }
+  .dock .piano { position: sticky; bottom: 0; z-index: 3; height: 132px; }
 }
 @media (max-width: 600px) {
   .piano { --whites: 8; }
@@ -269,11 +287,11 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
 }
 /* Too short to dock the guide as well. */
 @media (max-height: 500px) {
-  html { scroll-padding-bottom: 130px; }
+  html, html:has(.docked) { scroll-padding-bottom: 130px; }
   .screen svg { max-height: 110px; }
   .guide, .lesson { position: static; margin: 0; border-radius: 10px; }
   .lesson { order: 0; }
-  .piano { height: 110px; }
+  .dock .piano { height: 110px; }
 }
 @media (hover: none) and (pointer: coarse) {
   kbd { display: none; }
