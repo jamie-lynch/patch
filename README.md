@@ -1,1 +1,39 @@
-# patch
+# Patch
+
+A synthesiser that shows you how it works. It runs in the browser and will live at
+[patch.jamielynch.co.uk](https://patch.jamielynch.co.uk).
+
+Play it with the on-screen keys, or the `A` to `;` rows of your keyboard. `Z` and `X` change octave.
+
+## Development
+
+Needs Node 22 or later.
+
+```sh
+npm install
+npm run dev     # start the app
+npm run lint
+npm test        # logic tests
+npm run e2e     # browser and audio tests (first run: npx playwright install chromium)
+npm run build   # type check and build into dist/
+```
+
+## How it fits together
+
+- `src/patch.ts`: the patch, one object holding every setting
+- `src/audio/`: the audio engine, plain TypeScript on the Web Audio API with no React
+- `src/useSynth.ts`: connects the engine to React and the computer keyboard
+- `src/App.tsx`, `src/Piano.tsx`: the interface, which only edits the patch and starts and stops notes
+
+## Deployment
+
+Every push to `main` runs the checks, then publishes to GitHub Pages.
+
+## Roadmap
+
+1. **One good note:** a single oscillator (done)
+2. **Full engine:** filter, envelope and LFO
+3. **Make it visible:** a live view at every stage of the signal path
+4. **Make it teach:** explanations, examples, bypass and presets
+5. **Polish:** phone layout, accessibility and browser testing
+6. **Version 2:** lessons, challenges and shareable patches
