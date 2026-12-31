@@ -14,7 +14,8 @@ npm install
 npm run dev     # start the app
 npm run lint
 npm test        # logic tests
-npm run e2e     # browser and audio tests (first run: npx playwright install chromium)
+npm run e2e     # browser and audio tests (first run: npx playwright install)
+                # one engine only: npm run e2e -- --project='chromium-*'
 npm run build   # type check and build into dist/
 ```
 
@@ -43,5 +44,5 @@ Every push to `main` runs the checks, then publishes to GitHub Pages.
 2. **Full engine:** filter, envelope and LFO (done)
 3. **Make it visible:** a live view at every stage of the signal path (done)
 4. **Make it teach:** explanations, examples, bypass and presets (done)
-5. **Polish:** phone layout, accessibility and browser testing
+5. **Polish:** phone layout, accessibility and browser testing (done)
 6. **Version 2:** lessons, challenges and shareable patches

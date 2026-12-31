@@ -53,21 +53,23 @@ export function Choice<T extends string>({ label, options, value, onChange }: Ch
 
 interface PanelProps {
   title: string
+  /** Whether this is the panel to show on phones. */
+  current: boolean
   className?: string
   bypass?: { on: boolean; topic: Topic; toggle(): void }
   children: ReactNode
 }
 
-export function Panel({ title, className = '', bypass, children }: PanelProps) {
+export function Panel({ title, current, className = '', bypass, children }: PanelProps) {
   const id = useId()
   return (
-    <section className={`panel ${className} ${bypass?.on ? 'bypassed' : ''}`} aria-labelledby={id}>
+    <section className={`panel ${className} ${bypass?.on ? 'bypassed' : ''} ${current ? 'current' : ''}`} aria-labelledby={id}>
       <header>
         <h2 id={id}>{title}</h2>
         {bypass && (
           <Explained topic={bypass.topic}>
             <button type="button" className="bypass" aria-label={`Bypass ${title}`} aria-pressed={bypass.on} onClick={bypass.toggle}>
-              {bypass.on ? 'Bypassed' : 'Bypass'}
+              Bypass
             </button>
           </Explained>
         )}

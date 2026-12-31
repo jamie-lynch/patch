@@ -1,6 +1,10 @@
 import type { Change } from './patch'
 import type { PresetName } from './presets'
 
+/** The panels, in the order the sound travels, then the LFO that moves them. */
+export const STAGES = { oscillator: 'Osc', filter: 'Filter', amplifier: 'Amp', output: 'Output', lfo: 'LFO' }
+export type Stage = keyof typeof STAGES
+
 /** Sound changes to play one after another, so the difference is easy to hear. */
 export interface Demo {
   steps: Change[]
@@ -10,6 +14,8 @@ export interface Demo {
   chord?: boolean
   /** Put the settings back afterwards. Otherwise they stay, with the option to undo. */
   restore?: boolean
+  /** The panel to show at each step. Only matters on phones, which show one at a time. */
+  stages?: Stage[]
 }
 
 export interface Lesson {
@@ -75,6 +81,7 @@ export const LESSONS = {
         { bypass: { filter: false, amplifier: false, lfo: true }, filter: { type: 'lowpass', cutoff: 900 }, envelope: { attack: 0.3, sustain: 0.6, release: 0.5 } },
         { bypass: { filter: false, amplifier: false, lfo: false }, filter: { type: 'lowpass', cutoff: 900 }, envelope: { attack: 0.3, sustain: 0.6, release: 0.5 }, lfo: { target: 'filter', depth: 0.6, rate: 4 } },
       ],
+      stages: ['oscillator', 'filter', 'amplifier', 'lfo'],
       hold: 1.5,
       restore: true,
     },

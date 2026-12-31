@@ -1,34 +1,11 @@
-import { devices, expect, test, type Page } from '@playwright/test'
-
-/** Records the loudest moment the page sends to the speakers. */
-async function listen(page: Page) {
-  await page.addInitScript(() => {
-    const connect = AudioNode.prototype.connect as (...args: unknown[]) => unknown
-    AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
-      if (args[0] instanceof AudioDestinationNode) {
-        const tap = new AnalyserNode(this.context, { fftSize: 2048 })
-        connect.call(this, tap)
-        const samples = new Float32Array(2048)
-        setInterval(() => {
-          tap.getFloatTimeDomainData(samples)
-          const level = Math.max(...samples.map(Math.abs))
-          Object.assign(window, { level, peak: Math.max(level, (window as { peak?: number }).peak ?? 0) })
-        }, 10)
-      }
-      return connect.apply(this, args)
-    } as typeof AudioNode.prototype.connect
-  })
-}
-const read = (page: Page, key: 'level' | 'peak') =>
-  page.evaluate((k) => (window as unknown as Record<string, number>)[k] ?? 0, key)
+import { expect, test } from '@playwright/test'
+import { listen, on, read, screen } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await listen(page)
   await page.goto('/')
   await expect(page.getByRole('group', { name: 'Piano keys' })).toBeVisible()
 })
-
-const on = '.key.on'
 
 test('plays while a computer key is held, then goes silent', async ({ page }) => {
   await page.keyboard.down('a')
@@ -92,7 +69,7 @@ test('every control works without errors while playing', async ({ page }) => {
   for (const slider of await page.getByRole('slider').all()) {
     for (const end of ['max', 'min']) await slider.fill((await slider.getAttribute(end))!)
   }
-  for (const choice of await page.locator('.choice button').all()) {
+  for (const choice of await page.locator('.choice button:visible').all()) {
     await choice.click()
     await expect(choice).toHaveAttribute('aria-pressed', 'true')
   }
@@ -101,8 +78,6 @@ test('every control works without errors while playing', async ({ page }) => {
   for (let i = 0; i < 2; i++) for (const key of 'sdfghjkl') await page.keyboard.press(key)
   expect(errors).toEqual([])
 })
-
-const screen = (page: Page, name: string | RegExp) => page.getByRole('img', { name }).locator('path').last()
 
 test('screens follow the sound, then come to rest', async ({ page }) => {
   await page.getByRole('slider', { name: 'Release' }).fill('0')
@@ -232,18 +207,14 @@ test('plays from a focused key with Enter', async ({ page }) => {
   await expect(page.locator(on)).toHaveCount(0)
 })
 
-test.describe('phone', () => {
-  const { defaultBrowserType: _, ...phone } = devices['Pixel 7']
-  test.use(phone)
-
-  test('the very first tap makes a sound', async ({ page }) => {
-    await page.getByRole('button', { name: 'C4', exact: true }).tap({ position: { x: 15, y: 110 } })
-    await expect.poll(() => read(page, 'peak')).toBeGreaterThan(0.02)
-    await expect(page.locator(on)).toHaveCount(0)
-    await expect.poll(() => read(page, 'level')).toBeLessThan(0.001)
-  })
-
-  test('fits the screen', async ({ page }) => {
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  })
+test('Tab reaches the piano once and arrow keys move along it', async ({ page }) => {
+  const key = (name: string) => page.getByRole('button', { name, exact: true })
+  await key('C4').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(key('C♯4')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.down('Enter')
+  await expect(key('D4')).toHaveClass(/on/)
+  await page.keyboard.up('Enter')
+  await expect(page.locator('.key[tabindex="0"]')).toHaveCount(1)
 })

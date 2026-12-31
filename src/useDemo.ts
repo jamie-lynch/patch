@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SynthEngine } from './audio/engine'
-import type { Demo } from './guide'
+import type { Demo, Stage } from './guide'
 import { merge, type Patch } from './patch'
 
 const GAP = 0.2
@@ -11,12 +11,13 @@ interface Options {
   engine: SynthEngine
   patch: Patch
   setPatch(patch: Patch): void
+  setStage(stage: Stage): void
   noteOn(id: string, note: number): void
   noteOff(id: string): void
 }
 
 /** Plays examples by moving the real controls, so you see each change as you hear it. */
-export function useDemo({ engine, patch, setPatch, noteOn, noteOff }: Options) {
+export function useDemo({ engine, patch, setPatch, setStage, noteOn, noteOff }: Options) {
   const running = useRef<{ timer: number; original: Patch | undefined } | null>(null)
   const [change, setChange] = useState<{ before: Patch; after: Patch } | null>(null)
 
@@ -30,7 +31,7 @@ export function useDemo({ engine, patch, setPatch, noteOn, noteOff }: Options) {
 
   useEffect(() => stop, [stop])
 
-  const play = ({ steps, hold = DEFAULT_HOLD, chord, restore }: Demo, note: number) => {
+  const play = ({ steps, stages, hold = DEFAULT_HOLD, chord, restore }: Demo, note: number) => {
     // Interrupting an example that was going to restore the sound starts from that sound.
     const start = running.current?.original ?? patch
     stop()
@@ -49,6 +50,8 @@ export function useDemo({ engine, patch, setPatch, noteOn, noteOff }: Options) {
     const step = (index: number) => {
       const next = merge(start, steps[index]!)
       show(next)
+      const stage = stages?.[index]
+      if (stage) setStage(stage)
       if (!restore) setChange({ before: change?.after === start ? change.before : start, after: next })
       for (const interval of notes) noteOn(`demo-${interval}`, note + interval)
       wait(hold, () => {

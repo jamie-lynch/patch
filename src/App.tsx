@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Choice, Panel, Slider } from './controls'
 import { firstNote, MAX_OCTAVE, MIN_OCTAVE, noteName, OCTAVE_DOWN, OCTAVE_UP } from './notes'
 import { Explained, Guide, GuideContext } from './Guide'
-import type { Topic } from './guide'
+import { STAGES, type Stage, type Topic } from './guide'
 import { DEFAULT_PATCH, merge, type Change, type FilterType, type LfoTarget, type Patch, type Waveform } from './patch'
 import { Piano } from './Piano'
 import { PRESET_NAMES, presetOf, PRESETS, type PresetName } from './presets'
@@ -48,10 +48,20 @@ const LFO_NOTES: Record<LfoTarget, string> = {
   volume: 'Turns the volume up and down. This is tremolo.',
 }
 
+/** What the guide offers to explain when you switch panel on a phone. */
+const MAIN_CONTROL: Record<Stage, Topic> = {
+  oscillator: 'waveform',
+  filter: 'cutoff',
+  amplifier: 'attack',
+  output: 'volume',
+  lfo: 'lfoTarget',
+}
+
 export function App() {
   const [patch, setPatch] = useState<Patch>(DEFAULT_PATCH)
   const { engine, held, noteOn, noteOff, octave, shiftOctave } = useSynth(patch)
-  const demo = useDemo({ engine, patch, setPatch, noteOn, noteOff })
+  const [stage, setStage] = useState<Stage>('oscillator')
+  const demo = useDemo({ engine, patch, setPatch, setStage, noteOn, noteOff })
   const [topic, setTopic] = useState<Topic>('start')
   const label = useKeyLabels()
 
@@ -97,8 +107,22 @@ export function App() {
             <Choice label="Presets" options={PRESET_LABELS} value={presetOf(patch)} onChange={choosePreset} />
           </div>
 
+          {/* Phones show one panel at a time. Wider screens show them all and hide this. */}
+          <div className="stages">
+            <Choice<Stage>
+              label="Show"
+              options={STAGES}
+              value={stage}
+              onChange={(next) => {
+                demo.stop()
+                setStage(next)
+                setTopic(MAIN_CONTROL[next])
+              }}
+            />
+          </div>
+
           <div className="path">
-            <Panel title="Oscillator">
+            <Panel title="Oscillator" current={stage === 'oscillator'}>
               <OscillatorScreen {...view} />
               <Explained topic="waveform">
                 <Choice label="Waveform" options={WAVES} value={oscillator.waveform} onChange={set('oscillator', 'waveform')} />
@@ -108,7 +132,7 @@ export function App() {
               <Slider label="Fine tune" topic="fineTune" range={RANGES.fineTune} value={oscillator.fineTune} onChange={set('oscillator', 'fineTune')} />
             </Panel>
 
-            <Panel title="Filter" bypass={bypassing('filter', 'bypassFilter')}>
+            <Panel title="Filter" current={stage === 'filter'} bypass={bypassing('filter', 'bypassFilter')}>
               <FilterWaveScreen {...view} />
               <FilterCurveScreen {...view} />
               <Explained topic="filterType">
@@ -119,7 +143,7 @@ export function App() {
               <Slider label="Resonance" topic="resonance" range={RANGES.resonance} value={filter.resonance} onChange={set('filter', 'resonance')} />
             </Panel>
 
-            <Panel title="Amplifier" bypass={bypassing('amplifier', 'bypassAmplifier')}>
+            <Panel title="Amplifier" current={stage === 'amplifier'} bypass={bypassing('amplifier', 'bypassAmplifier')}>
               <EnvelopeGraph
                 {...view}
                 onGrab={(handle) => setTopic(handle === 'decay' ? 'sustain' : handle)}
@@ -132,7 +156,7 @@ export function App() {
               <Slider label="Release" topic="release" range={RANGES.release} value={envelope.release} onChange={set('envelope', 'release')} />
             </Panel>
 
-            <Panel title="Output">
+            <Panel title="Output" current={stage === 'output'}>
               <ScopeScreen {...view} />
               <SpectrumScreen {...view} />
               <Slider
@@ -145,7 +169,7 @@ export function App() {
             </Panel>
           </div>
 
-          <Panel title="LFO" className="lfo" bypass={bypassing('lfo', 'bypassLfo')}>
+          <Panel title="LFO" current={stage === 'lfo'} className="lfo" bypass={bypassing('lfo', 'bypassLfo')}>
             <LfoScreen {...view} />
             <div>
               <Explained topic="lfoTarget">

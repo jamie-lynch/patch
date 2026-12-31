@@ -16,16 +16,18 @@ export function Explained({ topic, children }: { topic: Topic; children: ReactNo
 
 export function Guide({ topic, onTry, undo }: { topic: Topic; onTry(demo: Demo): void; undo: (() => void) | undefined }) {
   const lesson: Lesson = LESSONS[topic]
-  // Only matters on phones, where the guide sits over the page and needs to get out of the way.
-  const [open, setOpen] = useState(true)
+  // On phones the guide sits over the controls, so it folds to one line as soon as you
+  // move to another control. Wider screens have room, so there it's always open.
+  const [openFor, setOpenFor] = useState<Topic | null>('start')
+  const open = openFor === topic
   return (
     <section className={open ? 'guide' : 'guide closed'} aria-labelledby="guide-title">
       <h2 id="guide-title">{lesson.title}</h2>
-      <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="fold" aria-expanded={open} onClick={() => setOpenFor(open ? null : topic)}>
         {open ? 'Hide' : 'Explain'}
       </button>
       <div className="body">
-        <p>
+        <p aria-live="polite">
           {lesson.what} <span className="listen">{lesson.listen}</span>
         </p>
         <div className="actions">

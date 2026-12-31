@@ -35,18 +35,15 @@ async function render(page: Page, patch: Patch, take: Take = {}) {
       const ctx = new OfflineAudioContext(1, rate * length, rate)
       const synth = new Synth(ctx, ctx.destination, patch)
       const voice = synth.play(note, start)
-      const at = (time: number, action: () => void) =>
-        void ctx.suspend(time).then(() => {
-          action()
-          return ctx.resume()
-        })
       if (change) {
-        at(change.at, () => {
+        // Settings change partway through, so everything after that has to wait for it too.
+        void ctx.suspend(change.at).then(() => {
           synth.update(change.patch, ctx.currentTime)
           voice.update(change.patch, ctx.currentTime)
+          voice.release(stop)
+          return ctx.resume()
         })
-      }
-      at(stop, () => voice.release(ctx.currentTime))
+      } else voice.release(stop)
       return Array.from((await ctx.startRendering()).getChannelData(0))
     },
     { patch, rate: RATE, note: A4, ...take },
@@ -182,7 +179,8 @@ const cases: [string, Patch, Take][] = [
   ['amplifier bypassed', slow, { change: { at: 0.6, patch: merge(slow, { bypass: { amplifier: true } }) } }],
 ]
 for (const [name, patch, take] of cases) {
-  test(`doesn't click: ${name}`, async ({ page }) => {
+  test(`doesn't click: ${name}`, async ({ page, browserName }) => {
+    test.skip(!!take.change && browserName === 'firefox', 'Firefox can\'t pause an offline render to change a setting')
     const samples = await render(page, patch, take)
     expect(peak(samples)).toBeGreaterThan(0.05)
     expect(biggestJump(samples)).toBeLessThan(NO_CLICK)

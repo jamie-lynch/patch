@@ -20,12 +20,13 @@ h1 { margin: 0; color: #fff; font-size: clamp(38px, 6vw, 56px); font-weight: 800
 h2 { margin: 0; font-size: 18px; }
 .intro { margin: 10px 0 24px; color: #fff; font-size: 17px; }
 
-button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+button { touch-action: manipulation; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid #1b6ef3; outline-offset: 2px; }
 
 .synth { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; padding: 16px; background: var(--case); border-radius: 14px; box-shadow: 0 12px 0 #a92a19; }
 /* The signal path: panels in the order the sound travels, joined by a cable. */
-.presets, .path, .piano, .keyboard-octave { grid-column: 1 / -1; }
+.stages { display: none; }
+.presets, .stages, .path, .piano, .keyboard-octave { grid-column: 1 / -1; }
 .presets { display: flex; gap: 16px; align-items: center; }
 .presets .choice { flex: 1; grid-template-columns: repeat(6, 1fr); }
 
@@ -34,7 +35,7 @@ button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 .panel header { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: -6px 0 8px; }
 .bypass { min-height: 44px; padding: 4px 10px; background: #fff; border: 1.5px solid var(--ink); border-radius: 8px; font-size: 14px; }
 .bypass[aria-pressed='true'] { background: var(--yellow); }
-.bypassed > :not(header) { opacity: 0.55; }
+.bypassed .screen svg, .bypassed input { opacity: 0.4; }
 .panel p { margin: 10px 0; font-size: 15px; line-height: 1.4; }
 .path .panel:not(:last-child)::after {
   content: '';
@@ -141,27 +142,61 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   .path .panel:nth-child(2)::after { display: none; }
   .synth { grid-template-columns: 1fr; }
 }
-@media (max-width: 600px) {
+
+/* Phones, either way up: one panel at a time, with the piano always in reach. */
+@media (max-width: 600px), (max-height: 500px) {
   /* Stops a focused control hiding behind the docked guide and piano. */
-  html { scroll-padding-bottom: 360px; }
-  .path, .lfo { grid-template-columns: 1fr; }
-  .presets { display: block; }
-  .presets h2 { margin-bottom: 8px; }
-  .presets .choice { grid-template-columns: repeat(3, 1fr); }
+  html { scroll-padding-bottom: 190px; }
+  main { padding: 12px 10px; }
+  h1 { font-size: 30px; }
+  .intro { display: none; }
+  .synth { grid-template-columns: 1fr; gap: 10px; margin-top: 10px; padding: 10px; }
+
+  .presets h2 { position: absolute; clip-path: inset(50%); }
+  .presets .choice { display: flex; gap: 6px; margin: -4px; padding: 4px; overflow-x: auto; }
+  .presets button { flex: 1 0 auto; padding: 6px 13px; }
+  .stages { display: block; }
+  .stages .choice { grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .stages button { padding: 6px 2px; }
+
+  .path { display: contents; }
+  .panel:not(.current) { display: none; }
+  .path .panel:nth-child(n)::after { display: none; }
+  .panel p { margin: 8px 0; }
+  .panel .choice:has(svg) { grid-template-columns: repeat(4, 1fr); }
+  /* Two screens in one panel sit side by side. */
+  .path .panel.current { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .path .panel > :not(.screen), .path .screen:only-of-type { grid-column: 1 / -1; }
+  .lfo { grid-template-columns: 1fr; }
+  input[type='range'] { height: 44px; }
+
   /* Docked above the piano, so it's in view whichever control you touch. */
-  .guide { position: sticky; bottom: 138px; z-index: 3; padding: 8px 12px; border-radius: 10px 10px 0 0; margin-bottom: -18px; }
+  .guide { position: sticky; bottom: 130px; z-index: 3; padding: 4px 12px 8px; border-radius: 10px 10px 0 0; margin-bottom: -10px; }
   .guide h2 { align-self: center; font-size: 17px; }
   .guide p { margin-bottom: 8px; font-size: 14px; line-height: 1.35; }
   .guide .listen { display: inline; }
   .guide .fold { display: block; border: 0; padding: 0 6px; text-decoration: underline; font-size: 14px; }
+  .guide.closed { padding-bottom: 4px; }
   .guide.closed .body { display: none; }
-  .path .panel:nth-child(n):not(:last-child)::after { display: block; top: 100%; left: calc(50% - 3px); width: 6px; height: 18px; }
-  .lfo p { margin-bottom: 10px; }
-  input[type='range'] { height: 44px; }
-  /* Stays in view, so you can hear a control change while you make it. */
-  .piano { --whites: 8; position: sticky; bottom: 0; z-index: 3; height: 140px; }
+
+  .piano { position: sticky; bottom: 0; z-index: 3; height: 132px; }
+}
+@media (max-width: 600px) {
+  .piano { --whites: 8; }
   .extra { display: none; }
+}
+/* Too short to dock the guide as well. */
+@media (max-height: 500px) {
+  html { scroll-padding-bottom: 130px; }
+  .screen svg { max-height: 110px; }
+  .guide { position: static; margin: 0; border-radius: 10px; }
+  .piano { height: 110px; }
 }
 @media (hover: none) and (pointer: coarse) {
   kbd { display: none; }
+  .key { font-size: 0; }
+}
+/* High-contrast modes drop backgrounds, which would hide what's selected and playing. */
+@media (forced-colors: active) {
+  [aria-pressed='true'], .key.on { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }

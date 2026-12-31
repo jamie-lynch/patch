@@ -1,7 +1,7 @@
 import { useRef, type PointerEvent } from 'react'
 import { audible, type Patch } from '../patch'
 import { drag, handles, HEIGHT, outline, position, type Handle } from './envelopeShape'
-import { Screen, useLive, WIDTH, type ViewProps } from './Screen'
+import { Screen, useLive, type ViewProps } from './Screen'
 
 interface Props extends ViewProps {
   onGrab(handle: Handle): void
@@ -26,9 +26,8 @@ export function EnvelopeGraph({ onGrab, onChange, ...props }: Props) {
   })
 
   const pointer = (event: PointerEvent<SVGGElement>) => {
-    const box = event.currentTarget.ownerSVGElement!.getBoundingClientRect()
-    const scale = WIDTH / box.width
-    return { x: (event.clientX - box.left) * scale, y: (event.clientY - box.top) * scale }
+    const toScreen = event.currentTarget.ownerSVGElement!.getScreenCTM()!
+    return new DOMPoint(event.clientX, event.clientY).matrixTransform(toScreen.inverse())
   }
 
   const shape = outline(envelope)
