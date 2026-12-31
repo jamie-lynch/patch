@@ -530,8 +530,8 @@ test('an advanced lesson brings its own controls', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Advanced' })).toHaveAttribute('aria-pressed', 'false')
 })
 
-test('each step brings its control into view on a laptop', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 })
+for (const [width, height] of [[1280, 720], [1280, 600], [800, 520]] as const) test(`each step brings its control into view at ${width}x${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height })
   for (const [name, controls] of [
     ['Why do two oscillators sound bigger?', ['Level', 'Detune', 'Detune', 'Octave', 'Square']],
     ['Make a plucky bass', ['Amount', 'Decay', 'Resonance', 'Sustain', 'Level']],
@@ -545,7 +545,7 @@ test('each step brings its control into view on a laptop', async ({ page }) => {
       const [it, lesson, dock] = [(await marked.boundingBox())!, await box('.lesson'), await box('.dock')]
       expect(it.y, control).toBeGreaterThanOrEqual(lesson.y + lesson.height)
       expect(it.y + it.height, control).toBeLessThanOrEqual(dock.y)
-      if (control === 'Amount') await expect(page.locator('.beside').getByRole('img', { name: /lets through/ })).toBeInViewport({ ratio: 1 })
+      if (control === 'Amount' && width > 900) await expect(page.locator('.beside').getByRole('img', { name: /lets through/ })).toBeInViewport({ ratio: 1 })
       await page.getByRole('button', { name: /^(Skip|Finish)$/ }).click()
     }
     const leave = page.getByRole('button', { name: 'Leave lesson' })
