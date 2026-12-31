@@ -130,11 +130,11 @@ test('dragging the envelope moves its sliders', async ({ page }) => {
     await page.mouse.up()
   }
   await drag('attack', 25, 0)
-  expect(await value('Attack')).toBeGreaterThan(before.attack + 40)
+  await expect.poll(() => value('Attack')).toBeGreaterThan(before.attack + 40)
   await drag('decay', 0, 25)
-  expect(await value('Sustain')).toBeLessThan(before.sustain - 15)
+  await expect.poll(() => value('Sustain')).toBeLessThan(before.sustain - 15)
   await drag('release', -20, 0)
-  expect(await value('Release')).toBeLessThan(before.release - 40)
+  await expect.poll(() => value('Release')).toBeLessThan(before.release - 40)
 })
 
 test('explains the control you use, and its example can be undone', async ({ page }) => {
