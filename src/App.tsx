@@ -108,6 +108,8 @@ export function App() {
   const [listing, setListing] = useState<List | null>(null)
   const [folded, setFolded] = useState(false)
   const openers = { lessons: useRef<HTMLButtonElement>(null), challenges: useRef<HTMLButtonElement>(null) }
+  // On phones the filter envelope is below the filter, so steps about it swap the two round.
+  const sweeping = current?.step.stage === 'filter' && current.step.alsoShow === 'filter'
   const doing: List | null = current ? 'lessons' : challenge.current ? 'challenges' : null
   const wasDoing = useRef(doing)
   useEffect(() => {
@@ -217,7 +219,7 @@ export function App() {
           oscillator to the output.
         </p>
 
-        <div className={doing ? 'synth learning' : 'synth'}>
+        <div className={`synth ${doing ? 'learning' : ''} ${sweeping ? 'sweeping' : ''}`}>
           {current ? (
             <LessonPanel
               key={current.lesson.title}
@@ -311,7 +313,7 @@ export function App() {
               )}
             </Panel>
 
-            <Panel title="Filter" current={shown === 'filter'} bypass={bypassing('filter', 'bypassFilter')}>
+            <Panel title="Filter" className="filter" current={shown === 'filter'} bypass={bypassing('filter', 'bypassFilter')}>
               <FilterWaveScreen {...view} />
               <FilterCurveScreen {...view} />
               <Explained topic="filterType">
@@ -384,6 +386,11 @@ export function App() {
                 onGrab={(handle) => guide.setTopic(handle === 'decay' ? 'sustain2' : `${handle}2`)}
                 onChange={(change) => edit({ filterEnvelope: change })}
               />
+              {sweeping && (
+                <div className="beside">
+                  <FilterCurveScreen {...view} />
+                </div>
+              )}
               <div>
                 <Slider label="Amount" topic="amount" range={RANGES.amount} value={filterEnvelope.amount} onChange={set('filterEnvelope', 'amount')} />
                 <p>Opens the filter as each note starts, then lets it close. Below zero, it closes first.</p>

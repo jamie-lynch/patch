@@ -3,6 +3,21 @@ import { useEffect, useRef, type ReactNode } from 'react'
 /** Matches the phone layout in style.css. */
 const PHONE = '(max-width: 600px), (max-height: 500px)'
 
+/** Scrolls the control a step is about into the gap between the instructions and the keys, if it isn't there already. */
+function showControl(panel: HTMLElement) {
+  const control = document.querySelector('.explained.current')
+  // Where the instructions scroll with the page, showing the control could hide them.
+  if (!control || getComputedStyle(panel).position !== 'sticky') return
+  const { top, bottom } = control.getBoundingClientRect()
+  const instructions = panel.getBoundingClientRect()
+  if (matchMedia(PHONE).matches) {
+    if (bottom > instructions.top) window.scrollBy(0, bottom - instructions.top + 12)
+    return
+  }
+  const keys = document.querySelector('.docked')?.getBoundingClientRect().top ?? window.innerHeight
+  if (top < instructions.bottom || bottom > keys) control.scrollIntoView({ block: 'center' })
+}
+
 /** Moves focus to a panel's heading when it opens, so keyboard and screen reader users land there. */
 export function useFocusOnOpen() {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -53,7 +68,7 @@ export function TaskPanel({ className = '', name, place, position, leaveLabel, f
   className?: string
   name: string
   place: string
-  /** Phones show each new position from the top of its panel. */
+  /** Each new position brings the control it's about into view. */
   position: number
   leaveLabel: string
   folded: boolean
@@ -63,7 +78,9 @@ export function TaskPanel({ className = '', name, place, position, leaveLabel, f
 }) {
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (matchMedia(PHONE).matches) panel.current?.parentElement?.scrollIntoView()
+    if (!panel.current) return
+    if (matchMedia(PHONE).matches) panel.current.parentElement?.scrollIntoView()
+    showControl(panel.current)
   }, [position])
   return (
     <section ref={panel} className={`lesson ${className} ${folded ? 'folded' : ''}`} aria-labelledby="lesson-title">

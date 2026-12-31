@@ -43,6 +43,21 @@ const SOLUTIONS: Record<LessonId, (Change | null)[]> = {
     { envelope: { sustain: 0.4 } },
     { filter: { resonance: 13 } },
   ],
+  pair: [
+    { second: { level: 0.8 } },
+    { second: { fineTune: -10 } },
+    { second: { fineTune: 40 } },
+    { second: { octave: -1 } },
+    { second: { waveform: 'square' } },
+  ],
+  pluck: [
+    { filterEnvelope: { amount: 0.5 } },
+    { filterEnvelope: { decay: 0.2 } },
+    { filter: { resonance: 15 } },
+    { envelope: { sustain: 0 } },
+    { second: { level: 0.6 } },
+    { noise: 0.1 },
+  ],
 }
 
 describe.each(LESSON_IDS)('lesson: %s', (id) => {
@@ -80,5 +95,29 @@ describe('building the bass', () => {
   it('fills in steps you skip', () => {
     const skipped = steps.reduce((patch, step) => startingSound(step, patch), DEFAULT_PATCH)
     expect(skipped).toMatchObject({ oscillator: { waveform: 'sawtooth', octave: -2 }, filter: { cutoff: 500 }, envelope: { attack: 0.005, sustain: 0.5 } })
+  })
+})
+
+describe('building the plucky bass', () => {
+  const { steps }: Lesson = LESSONS.pluck
+
+  it('keeps your choices from one step to the next', () => {
+    let patch = DEFAULT_PATCH
+    steps.forEach((step, i) => {
+      patch = merge(startingSound(step, patch), SOLUTIONS.pluck[i] ?? {})
+    })
+    expect(patch).toMatchObject({
+      advanced: true,
+      noise: 0.1,
+      filter: { resonance: 15 },
+      filterEnvelope: { amount: 0.5, decay: 0.2 },
+      envelope: { sustain: 0 },
+      second: { level: 0.6 },
+    })
+  })
+
+  it('fills in steps you skip', () => {
+    const skipped = steps.reduce((patch, step) => startingSound(step, patch), DEFAULT_PATCH)
+    expect(skipped).toMatchObject({ filter: { resonance: 12 }, filterEnvelope: { amount: 0.6, decay: 0.18 }, envelope: { sustain: 0.1 }, second: { level: 0.7 } })
   })
 })

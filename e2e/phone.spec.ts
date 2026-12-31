@@ -154,3 +154,17 @@ test('the filter envelope shares the filter\'s tab', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Filter release' })).toBeVisible()
   await expect(page.locator('.panel:visible')).toHaveCount(2)
 })
+
+test('advanced lessons show the control they ask for', async ({ page }) => {
+  await page.getByRole('button', { name: 'Lessons' }).tap()
+  await page.getByRole('button', { name: 'Start: Make a plucky bass' }).tap()
+  for (const control of ['Amount', 'Decay', 'Resonance', 'Sustain', 'Level']) {
+    const marked = page.locator('.explained.current')
+    await expect(marked).toContainText(control)
+    const slider = marked.getByRole('slider')
+    const [box, panel] = [(await slider.boundingBox())!, (await page.locator('.lesson').boundingBox())!]
+    expect(box.y + box.height, control).toBeLessThanOrEqual(panel.y + 1)
+    if (control === 'Amount') await expect(page.getByRole('img', { name: /lets through/ }).first()).toBeInViewport()
+    await page.getByRole('button', { name: 'Skip' }).tap()
+  }
+})

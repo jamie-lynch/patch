@@ -512,3 +512,44 @@ test('Advanced adds presets that use its controls', async ({ page }) => {
   await expect(page.getByRole('slider', { name: 'Amount' })).toHaveValue('100')
   await expect(presets.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('an advanced lesson brings its own controls', async ({ page }) => {
+  await page.getByRole('button', { name: 'Lessons' }).click()
+  await page.getByRole('button', { name: 'Start: Make a plucky bass' }).click()
+  const amount = page.getByRole('slider', { name: 'Amount' })
+  await expect(page.locator('.explained.current')).toContainText('Amount')
+  await amount.fill('160')
+  await page.keyboard.down('a')
+  await expect(page.getByText('Done.')).toBeVisible()
+  await page.keyboard.up('a')
+  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(amount).toHaveValue('160')
+  // Leaving partway puts the simple synth back.
+  await page.getByRole('button', { name: 'Leave lesson' }).click()
+  await expect(amount).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Advanced' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('each step brings its control into view on a laptop', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  for (const [name, controls] of [
+    ['Why do two oscillators sound bigger?', ['Level', 'Detune', 'Detune', 'Octave', 'Square']],
+    ['Make a plucky bass', ['Amount', 'Decay', 'Resonance', 'Sustain', 'Level']],
+  ] as const) {
+    await page.getByRole('button', { name: 'Lessons' }).click()
+    await page.getByRole('button', { name: `Start: ${name}` }).click()
+    for (const control of controls) {
+      const marked = page.locator('.explained.current')
+      await expect(marked).toContainText(control)
+      const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+      const [it, lesson, dock] = [(await marked.boundingBox())!, await box('.lesson'), await box('.dock')]
+      expect(it.y, control).toBeGreaterThanOrEqual(lesson.y + lesson.height)
+      expect(it.y + it.height, control).toBeLessThanOrEqual(dock.y)
+      if (control === 'Amount') await expect(page.locator('.beside').getByRole('img', { name: /lets through/ })).toBeInViewport({ ratio: 1 })
+      await page.getByRole('button', { name: /^(Skip|Finish)$/ }).click()
+    }
+    const leave = page.getByRole('button', { name: 'Leave lesson' })
+    if (await leave.isVisible()) await leave.click()
+    else await page.getByRole('button', { name: 'Close' }).click()
+  }
+})

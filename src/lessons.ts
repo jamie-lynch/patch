@@ -85,6 +85,45 @@ const bass = (parts: 2 | 3 | 4 | 5) => (now: Patch): Change => ({
   },
 })
 
+/** Whether anything but the volume is different. */
+const changed = (patch: Patch, atStart: Patch) => JSON.stringify({ ...patch, volume: 0 }) !== JSON.stringify({ ...atStart, volume: 0 })
+
+/** The advanced controls, all on show but none of them doing anything yet. */
+const ADVANCED = {
+  ...SAW,
+  oscillator: { ...SAW.oscillator, width: 0.5 },
+  second: { waveform: 'sawtooth', octave: 0, fineTune: 0, level: 0 },
+  noise: 0,
+  filterEnvelope: { amount: 0, attack: 0.005, decay: 0.4, sustain: 0, release: 0.1 },
+  advanced: true,
+} satisfies Change
+const pair = (second: Change['second']): Change => ({
+  ...ADVANCED,
+  filter: { ...ADVANCED.filter, cutoff: 6000 },
+  second: { ...ADVANCED.second, level: 1, ...second },
+})
+
+// The parts of the plucky bass, and what counts as finishing each.
+const isSweeping = ({ filterEnvelope }: Patch) => filterEnvelope.amount >= 0.395
+const isSnappy = ({ filterEnvelope }: Patch) => filterEnvelope.decay <= 0.25
+const isRubbery = ({ filter }: Patch) => filter.resonance >= 10
+const isPlucked = ({ envelope }: Patch) => envelope.sustain <= 0.205
+const isThick = ({ second }: Patch) => second.level >= 0.495
+
+/** The plucky bass after some number of parts: the learner's version of each, or ours if they skipped it. */
+const plucky = (parts: 0 | 1 | 2 | 3 | 4 | 5) => (now: Patch): Change => ({
+  ...ADVANCED,
+  oscillator: { ...ADVANCED.oscillator, octave: -1 },
+  filter: { type: 'lowpass', cutoff: 300, resonance: parts < 3 ? 2 : isRubbery(now) ? now.filter.resonance : 12 },
+  filterEnvelope: {
+    ...ADVANCED.filterEnvelope,
+    amount: parts < 1 ? 0 : isSweeping(now) ? now.filterEnvelope.amount : 0.6,
+    decay: parts < 1 ? 0.4 : parts < 2 ? 1.2 : isSnappy(now) ? now.filterEnvelope.decay : 0.18,
+  },
+  envelope: { attack: 0.005, decay: 0.6, sustain: parts < 4 ? 1 : isPlucked(now) ? now.envelope.sustain : 0.1, release: 0.12 },
+  second: { waveform: 'sawtooth', octave: -2, fineTune: 5, level: parts < 5 ? 0 : isThick(now) ? now.second.level : 0.7 },
+})
+
 const SAW_THEN_SQUARE = {
   label: 'Compare saw and square',
   steps: [{ oscillator: { waveform: 'sawtooth' } }, { oscillator: { waveform: 'square' } }],
@@ -494,10 +533,157 @@ export const LESSONS = {
         stage: 'filter',
         task: {
           text: 'Change anything you like, then play it.',
-          done: (patch, atStart) => JSON.stringify({ ...patch, volume: 0 }) !== JSON.stringify({ ...atStart, volume: 0 }),
+          done: changed,
           hint: { text: 'Try Resonance at about 12 dB.', control: 'resonance' },
         },
         result: 'You’ve built a bass from a bare sine wave, and you know why every part of it is there. It will stay on the synth when you finish, so you can play it, change it or share it.',
+      },
+    ],
+  },
+  pair: {
+    title: 'Why do two oscillators sound bigger?',
+    summary: 'Advanced. How two waves that don’t quite agree make one note sound like many.',
+    steps: [
+      {
+        title: 'One wave never changes',
+        text: 'This is a single saw wave. Every cycle is exactly like the one before, so a held note stands completely still. There’s a second oscillator waiting, slightly out of tune, but its level is at zero.',
+        setup: pair({ level: 0, fineTune: 12 }),
+        stage: 'second',
+        task: {
+          text: 'Turn the second oscillator’s Level up to 70% or more, then hold a key.',
+          control: 'level',
+          done: ({ second }) => second.level >= 0.695,
+        },
+        result: 'It’s fuller, and it moves. Watch the screen: there are now two sharp edges in each cycle, and one slides slowly past the other.',
+      },
+      {
+        title: 'Being in tune isn’t enough',
+        text: 'Now both oscillators play exactly the same pitch. They stay in step, so they add up to the same wave again, only taller. It’s louder, but it isn’t bigger.',
+        setup: pair({ fineTune: 0 }),
+        stage: 'second',
+        task: {
+          text: 'Move Detune to about 10 cents, up or down, then hold a key for a few seconds.',
+          control: 'detune',
+          done: ({ second }) => Math.abs(second.fineTune) >= 4.5 && Math.abs(second.fineTune) <= 15.5,
+        },
+        result: 'The waves drift apart and come back together, over and over. Each time they line up the sound swells, and each time they part it thins out. That slow swelling is called beating.',
+      },
+      {
+        title: 'A little goes a long way',
+        text: 'The further apart the two pitches are, the faster they drift in and out of step.',
+        setup: pair({ fineTune: 8 }),
+        stage: 'second',
+        task: {
+          text: 'Push Detune past 35 cents, up or down, then hold a key.',
+          control: 'detune',
+          done: ({ second }) => Math.abs(second.fineTune) > 35,
+        },
+        result: 'The gentle shimmer has turned into a sour wobble, like a piano that needs tuning. Violins in an orchestra are always a few cents apart, but never this far.',
+      },
+      {
+        title: 'Put one underneath',
+        text: 'The second oscillator doesn’t have to play the same note. A whole octave apart, the two still blend.',
+        setup: pair({ fineTune: 6 }),
+        stage: 'second',
+        task: {
+          text: 'Set the second oscillator’s Octave to -1, then hold a key.',
+          control: 'octave2',
+          done: ({ second }) => second.octave === -1,
+        },
+        result: 'You’re playing two notes with one key, but you hear one big one. That’s because every harmonic of the higher note is also in the lower one, so your ear puts them together.',
+      },
+      {
+        title: 'Mix two characters',
+        text: 'So far both have been saw waves. Different waves bring different harmonics to the mix.',
+        setup: pair({ octave: -1, fineTune: 6 }),
+        stage: 'second',
+        task: {
+          text: 'Set the second oscillator to Square, then hold a key.',
+          control: 'waveform2',
+          done: ({ second }) => second.waveform === 'square',
+        },
+        result: 'It’s hollow underneath and bright on top, which neither wave could do alone. Lots of classic synth sounds are just two waves, a little detune and a filter.',
+      },
+    ],
+  },
+  pluck: {
+    title: 'Make a plucky bass',
+    summary: 'Advanced. Use the filter envelope to give every note a snap, then keep the sound.',
+    keepsSound: true,
+    steps: [
+      {
+        title: 'A filter that moves by itself',
+        text: 'This bass is dark, and it stays the same for as long as you hold it. The filter envelope can open the filter at the start of each note and close it again. Its amount is at zero, so it does nothing yet.',
+        setup: plucky(0),
+        stage: 'filter',
+        alsoShow: 'filter',
+        task: {
+          text: 'Turn Amount up to +40% or more, then hold a key.',
+          control: 'amount',
+          done: isSweeping,
+        },
+        result: 'Each note now starts bright and turns dark. On the filter curve, the slope jumps to the right and slides back. You get all of that from one key press, every time.',
+      },
+      {
+        title: 'From “wow” to “bap”',
+        text: 'This time the filter takes over a second to close, so you hear a slow “wow”. The filter envelope’s decay sets how long that takes.',
+        setup: plucky(1),
+        stage: 'filter',
+        alsoShow: 'filter',
+        task: {
+          text: 'Bring the filter envelope’s Decay down to 250 ms or less, then play a few notes.',
+          control: 'decay2',
+          done: isSnappy,
+        },
+        result: 'It’s too quick to hear as a sweep now. Your ear takes it as a snap at the front of the note, like a finger leaving a string.',
+      },
+      {
+        title: 'Make it rubbery',
+        text: 'The cutoff now sweeps through the harmonics on every note. Resonance makes it pick each one out on the way past.',
+        setup: plucky(2),
+        stage: 'filter',
+        task: {
+          text: 'Turn Resonance up to 10 dB or more, then play a few notes.',
+          control: 'resonance',
+          done: isRubbery,
+        },
+        result: 'That’s the squelch in a lot of dance music. It’s only a peak in the filter, moving very fast.',
+      },
+      {
+        title: 'Let the note fade too',
+        text: 'After the snap, the note hums on for as long as you hold it. A plucked string wouldn’t. This part belongs to the amplifier, which has its own envelope.',
+        setup: plucky(3),
+        stage: 'amplifier',
+        task: {
+          text: 'Bring the amplifier’s Sustain down to 20% or less, then hold a key.',
+          control: 'sustain',
+          done: isPlucked,
+        },
+        result: 'Now it’s a pluck. When a real string fades, its high harmonics die away first. Two envelopes copy that: the filter closes quickly and the amplifier follows more slowly.',
+      },
+      {
+        title: 'Add some weight',
+        text: 'The second oscillator is set an octave lower, but it’s silent for now.',
+        setup: plucky(4),
+        stage: 'second',
+        task: {
+          text: 'Turn the second oscillator’s Level up to 50% or more, then play a few notes.',
+          control: 'level',
+          done: isThick,
+        },
+        result: 'There’s more body, and the snap is still there. Both oscillators go through the same filter, so one envelope shapes them together. If it sounds much the same, try headphones: this low, small speakers miss a lot.',
+      },
+      {
+        title: 'Make it yours',
+        text: 'That’s a complete bass. Try a higher cutoff for more bite, a square wave for a hollow sound, or a little noise for grit.',
+        setup: plucky(5),
+        stage: 'filter',
+        task: {
+          text: 'Change anything you like, then play it.',
+          done: changed,
+          hint: { text: 'Try Cutoff at about 600 Hz.', control: 'cutoff' },
+        },
+        result: 'It will stay on the synth when you finish, so you can play it, change it or share it. You now know every control here well enough to build sounds of your own.',
       },
     ],
   },
