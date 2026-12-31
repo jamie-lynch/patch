@@ -3,8 +3,8 @@ import type { Patch } from '../patch'
 import { SMOOTHING, Voice, type Modulation } from './voice'
 
 /** How far the LFO swings each target at full depth, in cents. */
-const VIBRATO = 100
-const FILTER_SWEEP = 2400
+export const VIBRATO = 100
+export const FILTER_SWEEP = 2400
 
 /** Loudness is heard roughly on a curve, so squaring makes the slider feel even. */
 const volumeToGain = (volume: number) => volume ** 2
@@ -37,6 +37,11 @@ export class Synth {
     this.#modulation.volume.connect(this.#tremolo.gain)
     this.#tremolo.connect(this.#volume).connect(output)
     this.#lfo.start()
+  }
+
+  /** Lets the screens watch the LFO move. */
+  watchLfo(watcher: AnalyserNode) {
+    this.#lfo.connect(watcher)
   }
 
   play(note: number, time: number) {

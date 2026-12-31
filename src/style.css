@@ -38,6 +38,19 @@ button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
   background: var(--red);
 }
 
+.screen { margin: 0 0 10px; }
+.screen svg { display: block; width: 100%; background: #15201d; border-radius: 7px; }
+.screen figcaption { margin-top: 4px; font-size: 14px; line-height: 1.3; color: #5b4f51; }
+.screen path { fill: none; stroke: #a9f0d1; stroke-width: 2; stroke-linejoin: round; }
+.screen .fill { fill: #2c5a4b; stroke: none; }
+.screen .guide { stroke: #44584f; stroke-width: 1; }
+.screen .now { fill: var(--yellow); pointer-events: none; }
+.screen text { fill: #a9f0d1; font-size: 13px; text-anchor: middle; }
+.handle { cursor: grab; touch-action: none; }
+.handle:active { cursor: grabbing; }
+.handle circle:first-child { fill: transparent; }
+.handle circle:last-child { fill: #fff; stroke: var(--red); stroke-width: 3; }
+
 .choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .choice button, .keyboard-octave button {
   min-height: 44px;
@@ -52,11 +65,11 @@ button { font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 .choice svg { display: block; width: 40px; margin: 2px auto; }
 .choice path { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 
-.slider { display: grid; grid-template-columns: 1fr auto; font-size: 15px; font-weight: 600; }
+.slider { display: grid; align-content: start; grid-template-columns: 1fr auto; font-size: 15px; font-weight: 600; }
 output { font-weight: 500; font-variant-numeric: tabular-nums; }
 input[type='range'] { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0; accent-color: var(--red); cursor: pointer; }
 
-.lfo { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 24px; margin-top: 18px; }
+.lfo { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr; gap: 0 24px; margin-top: 18px; }
 .lfo h2 { grid-column: 1 / -1; }
 .lfo p { margin-bottom: 0; }
 
@@ -105,6 +118,7 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
 @media (max-width: 900px) {
   .path { grid-template-columns: repeat(2, 1fr); }
   .path .panel:nth-child(2)::after { display: none; }
+  .lfo { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 600px) {
   .path, .lfo { grid-template-columns: 1fr; }

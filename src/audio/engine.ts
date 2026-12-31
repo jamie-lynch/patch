@@ -1,3 +1,4 @@
+import type { EnvelopeProgress } from '../envelope'
 import type { Patch } from '../patch'
 import { Synth } from './synth'
 import type { Voice } from './voice'
@@ -9,6 +10,28 @@ const QUICK_FADE = 0.02
 /** Every note is held at least this long, in seconds, so a quick tap is still heard. */
 const MIN_NOTE = 0.1
 
+/** What the screens need to know about the sound right now. */
+export interface Readings {
+  /** The latest note played, which stays after it ends. */
+  note: number
+  /** The rest are only here while something is sounding. */
+  live?: {
+    /** The LFO's position: its value from -1 to 1, and whether that's going up. */
+    lfo: { value: number; rising: boolean }
+    /** The latest note's envelope, until it has faded out. */
+    envelope: EnvelopeProgress | undefined
+    /** The sound itself, as sent to the speakers. */
+    output: AnalyserNode
+  }
+}
+
+interface Audio {
+  ctx: AudioContext
+  synth: Synth
+  output: AnalyserNode
+  lfo: AnalyserNode
+}
+
 /**
  * Plays notes. Knows nothing about React: the UI calls these methods.
  * Each note is held by an id for whatever is playing it (a key, a finger),
@@ -16,9 +39,11 @@ const MIN_NOTE = 0.1
  */
 export class SynthEngine {
   #patch: Patch
-  #audio: { ctx: AudioContext; synth: Synth } | undefined
+  #audio: Audio | undefined
   #held = new Map<string, { voice: Voice; startedAt: number }>()
   #fading = new Set<Voice>()
+  #latest: { note: number; voice?: Voice } = { note: 60 }
+  #lfoSamples = new Float32Array(32)
 
   constructor(patch: Patch) {
     this.#patch = patch
@@ -37,7 +62,9 @@ export class SynthEngine {
     this.noteOff(id)
     const oldest = this.#held.keys().next().value
     if (this.#held.size >= MAX_HELD && oldest !== undefined) this.noteOff(oldest)
-    this.#held.set(id, { voice: synth.play(note, ctx.currentTime), startedAt: ctx.currentTime })
+    const voice = synth.play(note, ctx.currentTime)
+    this.#held.set(id, { voice, startedAt: ctx.currentTime })
+    this.#latest = { note, voice }
   }
 
   noteOff(id: string) {
@@ -50,13 +77,30 @@ export class SynthEngine {
     // clock is frozen, so without a minimum the very first tap would be silent.
     voice.release(Math.max(ctx.currentTime, startedAt + MIN_NOTE))
     this.#fading.add(voice)
-    voice.onEnded(() => this.#fading.delete(voice))
+    voice.onEnded(() => {
+      this.#fading.delete(voice)
+      if (this.#latest.voice === voice) this.#latest = { note: this.#latest.note }
+    })
 
     const [oldest] = this.#fading
     if (this.#fading.size > MAX_FADING && oldest) {
       this.#fading.delete(oldest)
       oldest.release(ctx.currentTime, QUICK_FADE)
     }
+  }
+
+  get sounding() {
+    return this.#held.size > 0 || this.#fading.size > 0
+  }
+
+  readings(): Readings {
+    const { note, voice } = this.#latest
+    if (!this.#audio || !this.sounding) return { note }
+    const { ctx, output, lfo } = this.#audio
+    lfo.getFloatTimeDomainData(this.#lfoSamples)
+    const before = this.#lfoSamples[0]!
+    const value = this.#lfoSamples.at(-1)!
+    return { note, live: { lfo: { value, rising: value >= before }, envelope: voice?.progress(ctx.currentTime), output } }
   }
 
   /** Browsers block audio until the user interacts, so this runs on every note. */
@@ -68,8 +112,13 @@ export class SynthEngine {
 
       const ctx = new AudioContext({ latencyHint: 'interactive' })
       const limiter = new DynamicsCompressorNode(ctx, { threshold: -6, ratio: 20, attack: 0.003 })
-      limiter.connect(ctx.destination)
-      this.#audio = { ctx, synth: new Synth(ctx, limiter, this.#patch) }
+      // Long enough to catch two cycles of the lowest key on the output screen.
+      const output = new AnalyserNode(ctx, { fftSize: 8192, smoothingTimeConstant: 0.5 })
+      const lfo = new AnalyserNode(ctx, { fftSize: 32 })
+      limiter.connect(output).connect(ctx.destination)
+      const synth = new Synth(ctx, limiter, this.#patch)
+      synth.watchLfo(lfo)
+      this.#audio = { ctx, synth, output, lfo }
     }
     const { ctx } = this.#audio
     if (ctx.state !== 'running') ctx.resume().catch(() => {})

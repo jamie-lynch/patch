@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { DEFAULT_PATCH, type Patch } from '../src/patch'
+import { decibels, filterResponse, waveShape } from '../src/views/maths'
 
 const RATE = 48000
 const A4 = 69
@@ -105,6 +106,37 @@ test('each filter type removes the right frequencies', async ({ page }) => {
   const resonant = await measure({ type: 'lowpass', cutoff: 1760, resonance: 12 })
   expect(resonant.mid / open.mid).toBeCloseTo(4, 0) // 12 dB is about four times
 })
+
+// The oscillator and filter screens are calculated, so check they match what you hear.
+for (const type of ['lowpass', 'highpass', 'bandpass'] as const) {
+  test(`the ${type} screens match the real audio`, async ({ page }) => {
+    const filter = { type, cutoff: 1500, resonance: 10 }
+    const patch: Patch = { ...PLAIN, oscillator: { ...PLAIN.oscillator, waveform: 'sawtooth' }, filter }
+
+    const probes = [50, 440, 1200, 1500, 3000, 12000]
+    const actual = await page.goto('/').then(() =>
+      page.evaluate(
+        ({ probes, type, cutoff, q, rate }) => {
+          const node = new BiquadFilterNode(new OfflineAudioContext(1, 1, rate), { type, frequency: cutoff, Q: q })
+          const gain = new Float32Array(probes.length)
+          node.getFrequencyResponse(new Float32Array(probes), gain, new Float32Array(probes.length))
+          return Array.from(gain)
+        },
+        { probes, type, cutoff: filter.cutoff, q: type === 'bandpass' ? 10 ** (10 / 20) : 10, rate: RATE },
+      ),
+    )
+    const response = filterResponse(filter, filter.cutoff)
+    probes.forEach((f, i) => expect(decibels(response(f))).toBeCloseTo(20 * Math.log10(actual[i]!), 1))
+
+    // After half a second A4 has done exactly 220 cycles, so both waves start together.
+    const cycles = 4
+    const points = Math.round((cycles * RATE) / 440) + 1
+    const heard = between(await render(page, patch), 0.5, 0.6).slice(0, points)
+    const drawn = waveShape('sawtooth', { frequency: 440, cycles: ((points - 1) * 440) / RATE, points, filter: response })
+    const dot = (a: number[], b: number[]) => a.reduce((sum, x, i) => sum + x * b[i]!, 0)
+    expect(dot(heard, drawn) / Math.sqrt(dot(heard, heard) * dot(drawn, drawn))).toBeGreaterThan(0.99)
+  })
+}
 
 test('the envelope rises, falls to sustain, holds and fades', async ({ page }) => {
   const patch = { ...PLAIN, envelope: { attack: 0.2, decay: 0.2, sustain: 0.5, release: 0.2 } }

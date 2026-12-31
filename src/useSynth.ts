@@ -71,5 +71,5 @@ export function useSynth(patch: Patch) {
     }
   }, [noteOn, noteOff, shiftOctave])
 
-  return { held, noteOn, noteOff, octave, shiftOctave }
+  return { engine, held, noteOn, noteOff, octave, shiftOctave }
 }

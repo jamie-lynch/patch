@@ -6,6 +6,8 @@ import { Piano } from './Piano'
 import { RANGES } from './range'
 import { useKeyLabels } from './useKeyLabels'
 import { useSynth } from './useSynth'
+import { EnvelopeGraph } from './views/EnvelopeGraph'
+import { FilterCurveScreen, FilterWaveScreen, LfoScreen, OscillatorScreen, ScopeScreen, SpectrumScreen } from './views/screens'
 
 const wave = (name: string, path: string) => (
   <>
@@ -43,10 +45,11 @@ const LFO_NOTES: Record<LfoTarget, string> = {
 
 export function App() {
   const [patch, setPatch] = useState<Patch>(DEFAULT_PATCH)
-  const { held, noteOn, noteOff, octave, shiftOctave } = useSynth(patch)
+  const { engine, held, noteOn, noteOff, octave, shiftOctave } = useSynth(patch)
   const label = useKeyLabels()
 
   const { oscillator, filter, envelope, lfo } = patch
+  const view = { engine, patch, playing: held.size > 0 }
   type Section = 'oscillator' | 'filter' | 'envelope' | 'lfo'
   /** Makes a change handler for one setting, such as set('filter', 'cutoff'). */
   const set =
@@ -65,6 +68,7 @@ export function App() {
       <div className="synth">
         <div className="path">
           <Panel title="Oscillator">
+            <OscillatorScreen {...view} />
             <Choice label="Waveform" options={WAVES} value={oscillator.waveform} onChange={set('oscillator', 'waveform')} />
             <p aria-live="polite">{WAVE_NOTES[oscillator.waveform]}</p>
             <Slider label="Octave" range={RANGES.octave} value={oscillator.octave} onChange={set('oscillator', 'octave')} />
@@ -72,6 +76,8 @@ export function App() {
           </Panel>
 
           <Panel title="Filter">
+            <FilterWaveScreen {...view} />
+            <FilterCurveScreen {...view} />
             <Choice label="Filter type" options={FILTERS} value={filter.type} onChange={set('filter', 'type')} />
             <p aria-live="polite">{FILTER_NOTES[filter.type]}</p>
             <Slider label="Cutoff" range={RANGES.cutoff} value={filter.cutoff} onChange={set('filter', 'cutoff')} />
@@ -79,7 +85,11 @@ export function App() {
           </Panel>
 
           <Panel title="Amplifier">
-            <p>Shapes the volume over the life of each note.</p>
+            <EnvelopeGraph
+              {...view}
+              onChange={(change) => setPatch((now) => ({ ...now, envelope: { ...now.envelope, ...change } }))}
+            />
+            <p>Shapes the volume over the life of each note. Drag the dots, or use the sliders.</p>
             <Slider label="Attack" range={RANGES.attack} value={envelope.attack} onChange={set('envelope', 'attack')} />
             <Slider label="Decay" range={RANGES.decay} value={envelope.decay} onChange={set('envelope', 'decay')} />
             <Slider label="Sustain" range={RANGES.sustain} value={envelope.sustain} onChange={set('envelope', 'sustain')} />
@@ -87,6 +97,8 @@ export function App() {
           </Panel>
 
           <Panel title="Output">
+            <ScopeScreen {...view} />
+            <SpectrumScreen {...view} />
             <Slider
               label="Volume"
               range={RANGES.volume}
@@ -97,6 +109,7 @@ export function App() {
         </div>
 
         <Panel title="LFO" className="lfo">
+          <LfoScreen {...view} />
           <div>
             <Choice label="LFO target" options={TARGETS} value={lfo.target} onChange={set('lfo', 'target')} />
             <p aria-live="polite">{LFO_NOTES[lfo.target]}</p>

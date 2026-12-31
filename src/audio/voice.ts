@@ -1,3 +1,4 @@
+import { curveLevel, timeConstant, type EnvelopeProgress } from '../envelope'
 import type { Patch } from '../patch'
 
 /** Peak level of one note. Quiet enough that a chord doesn't overload the output. */
@@ -5,12 +6,6 @@ export const PEAK = 0.2
 
 /** Settings that jump would crackle, so they glide over about this many seconds. */
 export const SMOOTHING = 0.01
-
-/**
- * Decay and release curve towards their target, like a real synth's. After this many
- * time constants they have covered over 99% of the distance.
- */
-const TIME_CONSTANTS = 5
 
 /** The LFO's connections into each note. Both are in cents. */
 export interface Modulation {
@@ -40,7 +35,8 @@ export class Voice {
   readonly #attack: number
   #envelope: Patch['envelope']
   /** What the envelope does once the attack ends: curve `from` one level `to` another. */
-  #curve: { at: number; from: number; to: number; timeConstant: number }
+  #curve: { at: number; from: number; to: number; seconds: number }
+  #released = false
 
   constructor(ctx: BaseAudioContext, { patch, frequency, time, output, modulation }: VoiceOptions) {
     const { oscillator, filter, envelope } = patch
@@ -56,10 +52,10 @@ export class Voice {
     modulation.filter.connect(this.#filter.detune)
 
     const attackEnd = time + envelope.attack
-    this.#curve = { at: attackEnd, from: 1, to: envelope.sustain, timeConstant: envelope.decay / TIME_CONSTANTS }
+    this.#curve = { at: attackEnd, from: 1, to: envelope.sustain, seconds: envelope.decay }
     this.#amp.gain.setValueAtTime(0, time)
     this.#amp.gain.linearRampToValueAtTime(PEAK, attackEnd)
-    this.#amp.gain.setTargetAtTime(PEAK * envelope.sustain, attackEnd, this.#curve.timeConstant)
+    this.#amp.gain.setTargetAtTime(PEAK * envelope.sustain, attackEnd, timeConstant(envelope.decay))
     this.#oscillator.start(time)
 
     this.#oscillator.addEventListener('ended', () => {
@@ -88,16 +84,24 @@ export class Voice {
   }
 
   release(time: number, seconds = this.#envelope.release) {
+    this.#released = true
     this.#curveTo(0, seconds, time)
     // By twice the release time the curve is far too quiet for the cut to click.
     this.#oscillator.stop(time + seconds * 2)
   }
 
+  progress(time: number): EnvelopeProgress {
+    const { at, seconds } = this.#curve
+    const level = this.#levelAt(time)
+    if (time < at) return { stage: 'attack', through: level, level }
+    return { stage: this.#released ? 'release' : 'decay', through: Math.min(1, (time - at) / seconds), level }
+  }
+
   /** The envelope's level, 0 to 1. Worked out here because browsers can't report it reliably. */
   #levelAt(time: number) {
-    const { at, from, to, timeConstant } = this.#curve
+    const { at, from, to, seconds } = this.#curve
     if (time < at) return Math.min(1, Math.max(0, time - this.#start) / this.#attack)
-    return to + (from - to) * Math.exp(-(time - at) / timeConstant)
+    return curveLevel(from, to, time - at, seconds)
   }
 
   #curveTo(to: number, seconds: number, at: number) {
@@ -107,7 +111,7 @@ export class Voice {
     // Cancelling also removes an attack still in progress, so draw it again up to here.
     if (at <= this.#curve.at) gain.linearRampToValueAtTime(PEAK * from, at)
     else gain.setValueAtTime(PEAK * from, at)
-    this.#curve = { at, from, to, timeConstant: seconds / TIME_CONSTANTS }
-    gain.setTargetAtTime(PEAK * to, at, this.#curve.timeConstant)
+    this.#curve = { at, from, to, seconds }
+    gain.setTargetAtTime(PEAK * to, at, timeConstant(seconds))
   }
 }

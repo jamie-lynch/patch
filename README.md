@@ -26,6 +26,8 @@ npm run build   # type check and build into dist/
   - `voice.ts`: one note (oscillator, filter, amplifier)
   - `synth.ts`: what all notes share (LFO, tremolo, volume)
   - `engine.ts`: which notes are playing, and getting the browser to allow sound
+- `src/views/`: the screens. The oscillator and filter screens are worked out from the patch in
+  `maths.ts`, and tests check them against the real audio. The output screens show the actual sound
 - `src/useSynth.ts`: connects the engine to React and the computer keyboard
 - `src/App.tsx`, `src/Piano.tsx`: the interface, which only edits the patch and starts and stops notes
 
@@ -37,7 +39,7 @@ Every push to `main` runs the checks, then publishes to GitHub Pages.
 
 1. **One good note:** a single oscillator (done)
 2. **Full engine:** filter, envelope and LFO (done)
-3. **Make it visible:** a live view at every stage of the signal path
+3. **Make it visible:** a live view at every stage of the signal path (done)
 4. **Make it teach:** explanations, examples, bypass and presets
 5. **Polish:** phone layout, accessibility and browser testing
 6. **Version 2:** lessons, challenges and shareable patches

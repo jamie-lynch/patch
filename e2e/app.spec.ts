@@ -102,6 +102,66 @@ test('every control works without errors while playing', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+const screen = (page: Page, name: string | RegExp) => page.getByRole('img', { name }).locator('path').last()
+
+test('screens follow the sound, then come to rest', async ({ page }) => {
+  await page.getByRole('slider', { name: 'Release' }).fill('0')
+  const live = screen(page, 'Live shape of the sound')
+  const resting = await live.getAttribute('d')
+  await expect(page.getByText('Play a key', { exact: true })).toBeVisible()
+
+  await page.keyboard.down('a')
+  await expect(page.getByText('Play a key', { exact: true })).toBeHidden()
+  await expect(page.locator('.screen .now').first()).toBeVisible()
+  await expect(live).not.toHaveAttribute('d', resting!)
+  await expect(screen(page, 'Live strength of each frequency')).toHaveAttribute('d', /L/)
+  await page.keyboard.up('a')
+  await expect(live).toHaveAttribute('d', resting!)
+})
+
+test('the filter curve follows the LFO', async ({ page }) => {
+  const curve = screen(page, /lets through/)
+  const resting = await curve.getAttribute('d')
+  await page.getByRole('group', { name: 'LFO target' }).getByRole('button', { name: 'Filter' }).click()
+  await page.getByRole('slider', { name: 'Depth' }).fill('100')
+  await expect(curve).toHaveAttribute('d', resting!)
+  await page.keyboard.down('a')
+  await expect(curve).not.toHaveAttribute('d', resting!)
+  const moved = await curve.getAttribute('d')
+  await expect(curve).not.toHaveAttribute('d', moved!)
+  await page.keyboard.up('a')
+  await expect(curve).toHaveAttribute('d', resting!)
+})
+
+test('changing a setting redraws the wave without playing', async ({ page }) => {
+  const raw = screen(page, /oscillator's wave/)
+  const filtered = screen(page, /after the filter/)
+  const before = [await raw.getAttribute('d'), await filtered.getAttribute('d')]
+  await page.getByRole('slider', { name: 'Cutoff' }).fill('60')
+  await expect(filtered).not.toHaveAttribute('d', before[1]!)
+  await expect(raw).toHaveAttribute('d', before[0]!)
+})
+
+test('dragging the envelope moves its sliders', async ({ page }) => {
+  const value = (name: string) => page.getByRole('slider', { name }).inputValue().then(Number)
+  const before = { attack: await value('Attack'), sustain: await value('Sustain'), release: await value('Release') }
+  const drag = async (handle: string, dx: number, dy: number) => {
+    const box = (await page.locator(`[data-handle=${handle}]`).boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y + dy, { steps: 4 })
+    await page.mouse.up()
+  }
+  await drag('attack', 25, 0)
+  expect(await value('Attack')).toBeGreaterThan(before.attack + 40)
+  await drag('decay', 0, 25)
+  expect(await value('Sustain')).toBeLessThan(before.sustain - 15)
+  await drag('release', -20, 0)
+  expect(await value('Release')).toBeLessThan(before.release - 40)
+})
+
 test('plays from a focused key with Enter', async ({ page }) => {
   await page.getByRole('button', { name: 'G4', exact: true }).focus()
   await page.keyboard.down('Enter')
