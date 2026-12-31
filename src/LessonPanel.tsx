@@ -1,53 +1,6 @@
-import { useEffect, useRef } from 'react'
 import type { Demo } from './guide'
-import { LESSON_IDS, LESSONS, type LessonId } from './lessons'
+import { TaskPanel, useFocusOnOpen } from './TaskPanel'
 import type { CurrentLesson } from './useLesson'
-
-/** Matches the phone layout in style.css. */
-const PHONE = '(max-width: 600px), (max-height: 500px)'
-
-/** Moves focus to a panel's heading when it opens, so keyboard and screen reader users land there. */
-function useFocusOnOpen() {
-  const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => heading.current?.focus({ preventScroll: true }), [])
-  return heading
-}
-
-export function LessonList({ finished, onStart, onClose }: {
-  finished: LessonId[]
-  onStart(id: LessonId): void
-  onClose(): void
-}) {
-  const heading = useFocusOnOpen()
-  const next = LESSON_IDS.find((id) => !finished.includes(id))
-  return (
-    <section className="lessons" aria-labelledby="lessons-title">
-      <h2 id="lessons-title" ref={heading} tabIndex={-1}>
-        Lessons
-      </h2>
-      <button type="button" onClick={onClose}>
-        Close
-      </button>
-      <ol>
-        {LESSON_IDS.map((id) => (
-          <li key={id}>
-            <h3>{LESSONS[id].title}</h3>
-            <p>{LESSONS[id].summary}</p>
-            <button
-              type="button"
-              className={id === next ? 'try' : ''}
-              aria-label={`${finished.includes(id) ? 'Do it again' : 'Start'}: ${LESSONS[id].title}`}
-              onClick={() => onStart(id)}
-            >
-              {finished.includes(id) ? 'Do it again' : 'Start'}
-            </button>
-            {finished.includes(id) && <span className="finished">Finished</span>}
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
 
 interface Props {
   current: CurrentLesson
@@ -63,25 +16,17 @@ interface Props {
 export function LessonPanel({ current, folded, setFolded, onTry, onNext, onBack, onLeave }: Props) {
   const heading = useFocusOnOpen()
   const { lesson, step, number, done, back, hint } = current
-  const panel = useRef<HTMLElement>(null)
-  useEffect(() => {
-    // Phones show each step from the top of its panel, wherever the last one was scrolled to.
-    if (matchMedia(PHONE).matches) panel.current?.parentElement?.scrollIntoView()
-  }, [number])
   const last = number === lesson.steps.length
   return (
-    <section ref={panel} className={folded ? 'lesson folded' : 'lesson'} aria-labelledby="lesson-title">
-      <header>
-        <p>
-          {lesson.title} <span>Step {number} of {lesson.steps.length}</span>
-        </p>
-        <button type="button" className="fold" aria-expanded={!folded} onClick={() => setFolded(!folded)}>
-          {folded ? 'Read' : 'Hide'}
-        </button>
-        <button type="button" aria-label="Leave lesson" onClick={onLeave}>
-          Leave
-        </button>
-      </header>
+    <TaskPanel
+      name={lesson.title}
+      place={`Step ${number} of ${lesson.steps.length}`}
+      position={number}
+      leaveLabel="Leave lesson"
+      folded={folded}
+      setFolded={setFolded}
+      onLeave={onLeave}
+    >
       <div className="reading">
         <h2 id="lesson-title" ref={heading} tabIndex={-1}>
           {step.title}
@@ -114,6 +59,6 @@ export function LessonPanel({ current, folded, setFolded, onTry, onNext, onBack,
           </button>
         </div>
       </div>
-    </section>
+    </TaskPanel>
   )
 }

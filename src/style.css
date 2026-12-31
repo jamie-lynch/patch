@@ -18,7 +18,8 @@ body {
 main { max-width: 1200px; margin: auto; padding: clamp(20px, 4vw, 48px) 16px; }
 h1 { margin: 0; color: #fff; font-size: clamp(38px, 6vw, 56px); font-weight: 800; line-height: 1; }
 h2 { margin: 0; font-size: 18px; }
-.title { display: flex; justify-content: space-between; align-items: center; }
+.title { display: flex; gap: 10px; align-items: center; }
+.title h1 { margin-right: auto; }
 .title button { min-height: 44px; padding: 6px 18px; background: #fff; border: 0; border-radius: 8px; }
 .intro { margin: 10px 0 24px; color: #fff; font-size: 17px; }
 
@@ -118,6 +119,16 @@ input[type='range'] { grid-column: 1 / -1; width: 100%; height: 36px; margin: 0;
 /* Set apart from the task, but read out with it. */
 .lesson .hint { display: block; margin-top: 6px; padding: 6px 10px; background: #ffe694; border-radius: 6px; }
 .lesson .actions { display: flex; gap: 8px; }
+/* A challenge adds the two sounds to compare, under the text. */
+.challenge { grid-template-rows: auto auto 1fr; }
+.challenge .task { grid-area: 2 / 2 / 4 / 3; }
+.challenge .reading p { margin-bottom: 4px; }
+.compare { display: flex; gap: 8px; align-self: start; }
+.compare button { display: flex; gap: 9px; align-items: center; }
+.compare svg { flex: none; width: 12px; fill: currentColor; }
+.compare .sounding { background: #fff; }
+.lesson .task .hint { margin-top: 10px; }
+.meter { display: block; height: 10px; margin-top: 8px; background: linear-gradient(var(--red) 0 0) 0 / var(--score) 100% no-repeat #e4ded8; border-radius: 5px; }
 .beside { display: none; }
 .learning .lfo { grid-column: 1 / -1; }
 
@@ -186,6 +197,8 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   html { scroll-padding-bottom: 190px; }
   main { padding: 12px 10px; }
   h1 { font-size: 30px; }
+  .title { gap: 6px; }
+  .title button { padding: 6px 12px; }
   .intro { display: none; }
   .synth { grid-template-columns: 1fr; gap: 10px; margin-top: 10px; padding: 10px; }
 
@@ -234,6 +247,11 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
   .lesson .task .actions { flex: none; flex-direction: column-reverse; }
   .lesson .task button { padding: 6px 12px; }
   .lesson.folded .reading { display: none; }
+  .challenge.folded .prompt { display: none; }
+  .challenge { grid-template-rows: none; }
+  .challenge .task { grid-area: auto; flex-direction: column; align-items: stretch; gap: 8px; }
+  .challenge .task .actions { flex-direction: row; }
+  .compare button, .challenge .task button { flex: 1; justify-content: center; padding: 6px 8px; }
   .learning .piano { order: 2; }
   .learning .keyboard-octave { order: 3; }
 
@@ -257,5 +275,5 @@ kbd { margin-left: 4px; padding: 1px 6px; border: 1px solid; border-radius: 4px;
 }
 /* High-contrast modes drop backgrounds, which would hide what's selected and playing. */
 @media (forced-colors: active) {
-  [aria-pressed='true'], .key.on { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  [aria-pressed='true'], .key.on, .meter { forced-color-adjust: none; background: Highlight; color: HighlightText; }
 }

@@ -23,5 +23,11 @@ for (const [size, viewport] of [['desktop', { width: 1280, height: 900 }], ['pho
     expect(await problems(page), 'with the lesson list open').toEqual([])
     await page.getByRole('button', { name: 'Start: What is' }).click()
     expect(await problems(page), 'in a lesson').toEqual([])
+    await page.getByRole('button', { name: 'Leave lesson' }).click()
+    await page.getByRole('button', { name: 'Challenges' }).click()
+    await page.getByRole('button', { name: 'Start: Lights' }).click()
+    await page.getByRole('button', { name: 'Check' }).click()
+    await page.getByRole('button', { name: 'Hint' }).click()
+    expect(await problems(page), 'in a challenge').toEqual([])
   })
 }

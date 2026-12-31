@@ -1,19 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Stage } from './guide'
-import { LESSONS, startingSound, type Lesson, type LessonId } from './lessons'
+import { LESSON_IDS, LESSONS, startingSound, type Lesson, type LessonId } from './lessons'
 import type { Patch } from './patch'
-
-const STORE = 'patch-lessons'
-
-/** Progress is kept in this browser only. It's a nicety, so failing to save is fine. */
-function loadFinished(): LessonId[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(STORE) ?? '[]')
-    return Array.isArray(saved) ? saved.filter((id): id is LessonId => typeof id === 'string' && id in LESSONS) : []
-  } catch {
-    return []
-  }
-}
+import { useFinished } from './useFinished'
 
 interface Progress {
   id: LessonId
@@ -36,7 +25,7 @@ interface Options {
 
 export function useLesson({ patch, setPatch, setStage, playing }: Options) {
   const [progress, setProgress] = useState<Progress | null>(null)
-  const [finished, setFinished] = useState(loadFinished)
+  const [finished, finish] = useFinished('patch-lessons', LESSON_IDS)
   const lesson: Lesson | undefined = progress ? LESSONS[progress.id] : undefined
   const step = progress && lesson?.steps[progress.step]
 
@@ -79,15 +68,7 @@ export function useLesson({ patch, setPatch, setStage, playing }: Options) {
           enter(progress.id, progress.step + 1, progress.before)
           return true
         }
-        if (done && !finished.includes(progress.id)) {
-          const all = [...finished, progress.id]
-          setFinished(all)
-          try {
-            localStorage.setItem(STORE, JSON.stringify(all))
-          } catch {
-            // Private browsing or full storage: they just won't see the tick next time.
-          }
-        }
+        if (done) finish(progress.id)
         leave(!(lesson.keepsSound && done))
         return false
       },

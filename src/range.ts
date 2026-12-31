@@ -14,10 +14,11 @@ export function toValue({ min, max, steps, curve }: Range, position: number) {
   return curve === 'log' ? min * (max / min) ** travel : min + (max - min) * travel
 }
 
-export function toPosition({ min, max, steps, curve }: Range, value: number) {
-  const travel = curve === 'log' ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
-  return Math.round(travel * steps)
-}
+/** How far along the slider a value is, from 0 to 1. */
+export const travelOf = ({ min, max, curve }: Range, value: number) =>
+  curve === 'log' ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
+
+export const toPosition = (range: Range, value: number) => Math.round(travelOf(range, value) * range.steps)
 
 const seconds = (v: number) => (v < 0.9995 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(1)} s`)
 const percent = (v: number) => `${Math.round(v * 100)}%`

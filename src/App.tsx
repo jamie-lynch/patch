@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChallengePanel } from './ChallengePanel'
+import { CHALLENGES } from './challenges'
 import { Choice, Panel, Slider } from './controls'
-import { LessonList, LessonPanel } from './LessonPanel'
-import { LESSON_IDS, type LessonId } from './lessons'
+import { LessonPanel } from './LessonPanel'
+import { LESSON_IDS, LESSONS, type LessonId } from './lessons'
 import { fromHash } from './link'
 import { firstNote, MAX_OCTAVE, MIN_OCTAVE, noteName, OCTAVE_DOWN, OCTAVE_UP } from './notes'
 import { Explained, Guide, GuideContext } from './Guide'
@@ -11,6 +13,8 @@ import { Piano } from './Piano'
 import { PRESET_NAMES, presetOf, PRESETS, type PresetName } from './presets'
 import { RANGES } from './range'
 import { Share } from './Share'
+import { TaskList } from './TaskPanel'
+import { useChallenge } from './useChallenge'
 import { useDemo } from './useDemo'
 import { useKeyLabels } from './useKeyLabels'
 import { useLesson } from './useLesson'
@@ -62,6 +66,9 @@ const MAIN_CONTROL: Record<Stage, Topic> = {
   lfo: 'lfoTarget',
 }
 
+const LISTS = { lessons: 'Lessons', challenges: 'Challenges' }
+type List = keyof typeof LISTS
+
 export function App() {
   const [patch, setPatch] = useState<Patch>(() => fromHash(location.hash) ?? DEFAULT_PATCH)
   const { engine, held, noteOn, noteOff, octave, shiftOctave } = useSynth(patch)
@@ -71,33 +78,44 @@ export function App() {
   const label = useKeyLabels()
 
   const { oscillator, filter, envelope, lfo, bypass } = patch
-  const view = { engine, patch, playing: held.size > 0 }
-
   // Notes from examples don't count towards a lesson's task.
   const playing = [...held.keys()].some((id) => !id.startsWith('demo'))
   const lesson = useLesson({ patch, setPatch, setStage, playing })
   const { current } = lesson
-  const [listing, setListing] = useState(false)
+  const challenge = useChallenge({ engine, patch, setPatch, setStage, note: firstNote(octave), playing })
+  const { sounding } = challenge
+  const view = { engine, patch, playing: held.size > 0 || !!sounding }
+
+  /** The list that's open, if any. Lessons and challenges share one place on the page. */
+  const [listing, setListing] = useState<List | null>(null)
   const [folded, setFolded] = useState(false)
-  const lessonsButton = useRef<HTMLButtonElement>(null)
-  const learning = !!current
-  const wasLearning = useRef(false)
+  const openers = { lessons: useRef<HTMLButtonElement>(null), challenges: useRef<HTMLButtonElement>(null) }
+  const doing: List | null = current ? 'lessons' : challenge.current ? 'challenges' : null
+  const wasDoing = useRef(doing)
   useEffect(() => {
-    // The panel that had focus has gone, so put it back where lessons begin.
-    if (wasLearning.current && !learning && !listing) lessonsButton.current?.focus()
-    wasLearning.current = learning
-  }, [learning, listing])
+    // The panel that had focus has gone, so put it back where it was opened from.
+    if (wasDoing.current && !doing && !listing) openers[wasDoing.current].current?.focus()
+    wasDoing.current = doing
+  })
   const startLesson = (id: LessonId) => {
     demo.stop()
-    setListing(false)
+    setListing(null)
     setFolded(false)
     lesson.start(id)
   }
 
+  const closeList = () => {
+    if (listing) openers[listing].current?.focus()
+    setListing(null)
+  }
+
   const { stop } = demo
-  const leaveLesson = useRef(lesson.leave)
+  const leaveAll = useRef(() => {})
   useEffect(() => {
-    leaveLesson.current = lesson.leave
+    leaveAll.current = () => {
+      lesson.leave(false)
+      challenge.leave(false)
+    }
   })
   useEffect(() => {
     // Opening another link in the same tab changes the address without reloading the page.
@@ -105,7 +123,7 @@ export function App() {
       const shared = fromHash(location.hash)
       if (!shared) return
       stop()
-      leaveLesson.current(false)
+      leaveAll.current()
       setPatch((now) => ({ ...shared, volume: now.volume }))
       setTopic('shared')
     }
@@ -138,8 +156,10 @@ export function App() {
   }
 
   // During a lesson the marked control is the one the task needs, not the last one touched.
+  // In a challenge it's the one a hint gives away.
+  const { hint } = challenge.current ?? {}
   const guide = {
-    topic: current ? current.control : topic,
+    topic: current ? current.control : doing ? (hint?.exact ? hint.topic : undefined) : topic,
     setTopic(next: Topic) {
       setTopic(next)
       setFolded(true)
@@ -151,18 +171,25 @@ export function App() {
       <main>
         <div className="title">
           <h1>patch</h1>
-          {!current && (
-            <button type="button" ref={lessonsButton} aria-expanded={listing} onClick={() => setListing(!listing)}>
-              Lessons
-            </button>
-          )}
+          {!doing &&
+            (Object.keys(LISTS) as List[]).map((list) => (
+              <button
+                key={list}
+                type="button"
+                ref={openers[list]}
+                aria-expanded={listing === list}
+                onClick={() => setListing(listing === list ? null : list)}
+              >
+                {LISTS[list]}
+              </button>
+            ))}
         </div>
         <p className="intro">
           A synthesiser that shows you how it works. Play the keys, then change the sound as it travels from the
           oscillator to the output.
         </p>
 
-        <div className={current ? 'synth learning' : 'synth'}>
+        <div className={doing ? 'synth learning' : 'synth'}>
           {current ? (
             <LessonPanel
               key={current.lesson.title}
@@ -173,7 +200,7 @@ export function App() {
               onNext={() => {
                 demo.stop()
                 setFolded(false)
-                if (!current.next()) setListing(true)
+                if (!current.next()) setListing('lessons')
               }}
               onBack={() => {
                 demo.stop()
@@ -185,14 +212,35 @@ export function App() {
                 lesson.leave()
               }}
             />
-          ) : listing ? (
-            <LessonList
-              finished={lesson.finished}
-              onStart={startLesson}
-              onClose={() => {
-                setListing(false)
-                lessonsButton.current?.focus()
+          ) : challenge.current ? (
+            <ChallengePanel
+              key={challenge.current.id}
+              current={challenge.current}
+              folded={folded}
+              setFolded={setFolded}
+              onNext={() => {
+                setFolded(false)
+                if (challenge.current?.next) return challenge.current.next()
+                challenge.leave()
+                setListing('challenges')
               }}
+              onLeave={() => challenge.leave()}
+            />
+          ) : listing === 'lessons' ? (
+            <TaskList key={listing} title="Lessons" items={LESSONS} finished={lesson.finished} onStart={startLesson} onClose={closeList} />
+          ) : listing === 'challenges' ? (
+            <TaskList
+              key={listing}
+              title="Challenges"
+              items={CHALLENGES}
+              finished={challenge.finished}
+              onStart={(id) => {
+                demo.stop()
+                setListing(null)
+                setFolded(false)
+                challenge.start(id)
+              }}
+              onClose={closeList}
             />
           ) : (
             <div className="presets">
@@ -286,7 +334,7 @@ export function App() {
             <Slider label="Depth" topic="depth" range={RANGES.depth} value={lfo.depth} onChange={set('lfo', 'depth')} />
           </Panel>
 
-          {!current && (
+          {!doing && (
             <Guide
               topic={topic}
               onTry={(example) => demo.play(example, firstNote(octave))}
@@ -295,7 +343,7 @@ export function App() {
             />
           )}
 
-          <Piano octave={octave} held={held} noteOn={noteOn} noteOff={noteOff} label={label} />
+          <Piano octave={octave} held={sounding ? new Map(held).set('audition', sounding.note) : held} noteOn={noteOn} noteOff={noteOff} label={label} />
 
           <div className="keyboard-octave">
             <p>Lowest key: {noteName(firstNote(octave))}</p>

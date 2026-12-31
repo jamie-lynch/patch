@@ -28,6 +28,8 @@ export interface Readings {
 interface Audio {
   ctx: AudioContext
   synth: Synth
+  /** Where everything is mixed on its way to the speakers. */
+  mix: AudioNode
   output: AnalyserNode
   lfo: AnalyserNode
 }
@@ -43,6 +45,7 @@ export class SynthEngine {
   #held = new Map<string, { voice: Voice; startedAt: number }>()
   #fading = new Set<Voice>()
   #latest: { note: number; voice?: Voice } = { note: 60 }
+  #auditions = 0
   #lfoSamples = new Float32Array(32)
 
   constructor(patch: Patch) {
@@ -89,8 +92,32 @@ export class SynthEngine {
     }
   }
 
+  /**
+   * Plays one note of another sound, leaving the current settings and held notes alone.
+   * Returns a way to stop it early. `onEnded` is only called if it plays to the end.
+   */
+  audition(patch: Patch, note: number, hold: number, onEnded: () => void) {
+    const { ctx, mix } = this.#start()
+    // A synth of its own, because all the notes of one synth share an LFO.
+    const synth = new Synth(ctx, mix, patch)
+    const voice = synth.play(note, ctx.currentTime)
+    voice.release(ctx.currentTime + hold)
+    this.#auditions++
+    this.#latest = { note }
+    let over = false
+    const end = () => {
+      if (over) return false
+      over = true
+      this.#auditions--
+      synth.close(ctx.currentTime)
+      return true
+    }
+    voice.onEnded(() => end() && onEnded())
+    return () => void end()
+  }
+
   get sounding() {
-    return this.#held.size > 0 || this.#fading.size > 0
+    return this.#held.size > 0 || this.#fading.size > 0 || this.#auditions > 0
   }
 
   readings(): Readings {
@@ -118,7 +145,7 @@ export class SynthEngine {
       limiter.connect(output).connect(ctx.destination)
       const synth = new Synth(ctx, limiter, this.#patch)
       synth.watchLfo(lfo)
-      this.#audio = { ctx, synth, output, lfo }
+      this.#audio = { ctx, synth, mix: limiter, output, lfo }
     }
     const { ctx } = this.#audio
     if (ctx.state !== 'running') ctx.resume().catch(() => {})

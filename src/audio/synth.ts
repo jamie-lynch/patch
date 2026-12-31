@@ -66,6 +66,13 @@ export class Synth {
     glide(this.#volume.gain, volumeToGain(patch.volume))
   }
 
+  /** Fades out and frees everything. It can't be used after this. */
+  close(time: number) {
+    this.#volume.gain.setTargetAtTime(0, time, SMOOTHING)
+    this.#lfo.stop(time + SMOOTHING * 10)
+    this.#lfo.addEventListener('ended', () => this.#volume.disconnect())
+  }
+
   /** Tremolo only ever turns the sound down: at full depth it swings between 0 and 1. */
   #lfoAmounts(patch: Patch) {
     const { target, depth } = audible(patch).lfo

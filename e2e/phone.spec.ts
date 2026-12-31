@@ -114,3 +114,21 @@ test('folding the guide never makes a tap miss', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'LFO rate' })).toBeVisible()
   }
 })
+
+test('a challenge leaves room for the controls', async ({ page }) => {
+  await page.getByRole('button', { name: 'Challenges' }).tap()
+  await page.getByRole('button', { name: 'Start: Lights down' }).tap()
+  await page.getByRole('button', { name: 'Hide' }).tap()
+  const cutoff = page.getByRole('slider', { name: 'Cutoff' })
+  const { width, height } = (await cutoff.boundingBox())!
+  await cutoff.tap({ position: { x: width * 0.42, y: height / 2 } })
+  for (const name of ['Mystery sound', 'Your sound', 'Check', 'Hint', 'Show me']) {
+    const button = page.getByRole('button', { name })
+    await expect(button).toBeInViewport({ ratio: 1 })
+    expect(await button.evaluate((b) => b.scrollWidth <= b.clientWidth), name).toBe(true)
+  }
+  const [slider, panel] = [(await cutoff.boundingBox())!, (await page.locator('.lesson').boundingBox())!]
+  expect(slider.y + slider.height).toBeLessThanOrEqual(panel.y + 1)
+  await page.getByRole('button', { name: 'Check' }).tap()
+  await expect(page.getByText('It’s a match!')).toBeVisible()
+})
