@@ -1,0 +1,43 @@
+/** The span of a slider, and how its travel maps to a value. */
+export interface Range {
+  min: number
+  max: number
+  /** Number of steps along the slider. */
+  steps: number
+  /** Log suits pitch and time, where doubling is what sounds like an even step. */
+  curve: 'linear' | 'log'
+  format(value: number): string
+}
+
+export function toValue({ min, max, steps, curve }: Range, position: number) {
+  const travel = position / steps
+  return curve === 'log' ? min * (max / min) ** travel : min + (max - min) * travel
+}
+
+export function toPosition({ min, max, steps, curve }: Range, value: number) {
+  const travel = curve === 'log' ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
+  return Math.round(travel * steps)
+}
+
+const seconds = (v: number) => (v < 0.9995 ? `${Math.round(v * 1000)} ms` : `${v.toFixed(1)} s`)
+const percent = (v: number) => `${Math.round(v * 100)}%`
+const signed = (v: number) => (v > 0 ? `+${v}` : `${v}`)
+const time = (min: number, max: number): Range => ({ min, max, steps: 200, curve: 'log', format: seconds })
+const level: Range = { min: 0, max: 1, steps: 100, curve: 'linear', format: percent }
+
+export const RANGES = {
+  octave: { min: -2, max: 2, steps: 4, curve: 'linear', format: signed },
+  fineTune: { min: -50, max: 50, steps: 100, curve: 'linear', format: (v) => `${signed(Math.round(v))} cents` },
+  cutoff: {
+    min: 60, max: 16000, steps: 200, curve: 'log',
+    format: (v) => (v < 999.5 ? `${Math.round(v)} Hz` : `${(v / 1000).toFixed(1)} kHz`),
+  },
+  resonance: { min: 0, max: 20, steps: 40, curve: 'linear', format: (v) => `${v} dB` },
+  attack: time(0.005, 2),
+  decay: time(0.02, 2),
+  sustain: level,
+  release: time(0.02, 3),
+  rate: { min: 0.1, max: 12, steps: 200, curve: 'log', format: (v) => `${v.toFixed(1)} Hz` },
+  depth: level,
+  volume: level,
+} satisfies Record<string, Range>

@@ -75,6 +75,33 @@ test('changes waveform and volume', async ({ page }) => {
   expect(await read(page, 'peak')).toBeLessThan(0.001)
 })
 
+test('settings change a note while it is held', async ({ page }) => {
+  await page.getByRole('slider', { name: 'Depth' }).fill('0')
+  await page.keyboard.down('a')
+  await expect.poll(() => read(page, 'level')).toBeGreaterThan(0.02)
+  await page.getByRole('slider', { name: 'Sustain' }).fill('0')
+  await expect.poll(() => read(page, 'level')).toBeLessThan(0.001)
+  await page.getByRole('slider', { name: 'Sustain' }).fill('100')
+  await expect.poll(() => read(page, 'level')).toBeGreaterThan(0.02)
+})
+
+test('every control works without errors while playing', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.keyboard.down('a')
+  for (const slider of await page.getByRole('slider').all()) {
+    for (const end of ['max', 'min']) await slider.fill((await slider.getAttribute(end))!)
+  }
+  for (const choice of await page.locator('.choice button').all()) {
+    await choice.click()
+    await expect(choice).toHaveAttribute('aria-pressed', 'true')
+  }
+  // Enough quick notes to push out the oldest ones still fading.
+  await page.getByRole('slider', { name: 'Release' }).fill('200')
+  for (let i = 0; i < 2; i++) for (const key of 'sdfghjkl') await page.keyboard.press(key)
+  expect(errors).toEqual([])
+})
+
 test('plays from a focused key with Enter', async ({ page }) => {
   await page.getByRole('button', { name: 'G4', exact: true }).focus()
   await page.keyboard.down('Enter')
@@ -88,7 +115,7 @@ test.describe('phone', () => {
   test.use(phone)
 
   test('the very first tap makes a sound', async ({ page }) => {
-    await page.getByRole('button', { name: 'C4', exact: true }).tap({ position: { x: 15, y: 160 } })
+    await page.getByRole('button', { name: 'C4', exact: true }).tap({ position: { x: 15, y: 110 } })
     await expect.poll(() => read(page, 'peak')).toBeGreaterThan(0.02)
     await expect(page.locator(on)).toHaveCount(0)
     await expect.poll(() => read(page, 'level')).toBeLessThan(0.001)

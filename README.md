@@ -21,7 +21,11 @@ npm run build   # type check and build into dist/
 ## How it fits together
 
 - `src/patch.ts`: the patch, one object holding every setting
-- `src/audio/`: the audio engine, plain TypeScript on the Web Audio API with no React
+- `src/range.ts`: the limits, slider curve and display format of each setting
+- `src/audio/`: plain TypeScript on the Web Audio API, with no React
+  - `voice.ts`: one note (oscillator, filter, amplifier)
+  - `synth.ts`: what all notes share (LFO, tremolo, volume)
+  - `engine.ts`: which notes are playing, and getting the browser to allow sound
 - `src/useSynth.ts`: connects the engine to React and the computer keyboard
 - `src/App.tsx`, `src/Piano.tsx`: the interface, which only edits the patch and starts and stops notes
 
@@ -32,7 +36,7 @@ Every push to `main` runs the checks, then publishes to GitHub Pages.
 ## Roadmap
 
 1. **One good note:** a single oscillator (done)
-2. **Full engine:** filter, envelope and LFO
+2. **Full engine:** filter, envelope and LFO (done)
 3. **Make it visible:** a live view at every stage of the signal path
 4. **Make it teach:** explanations, examples, bypass and presets
 5. **Polish:** phone layout, accessibility and browser testing
