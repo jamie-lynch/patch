@@ -180,11 +180,13 @@ export class Voice {
       this.#second = { source, gain }
     }
     if (!this.#noise && mix.noise > 0) {
-      const source = new AudioBufferSourceNode(ctx, { buffer: noiseFor(ctx), loop: true })
+      const buffer = noiseFor(ctx)
+      const source = new AudioBufferSourceNode(ctx, { buffer, loop: true })
       const gain = fadeIn(mix.noise)
       source.connect(gain)
       // Each note starts somewhere else in the recording, or a chord would play the same noise twice.
-      source.start(time, Math.random() * NOISE_SECONDS)
+      // It has to be exactly on a sample: Safari blends the two either side, which dulls the noise.
+      source.start(time, Math.floor(Math.random() * buffer.length) / buffer.sampleRate)
       this.#noise = { source, gain }
     }
   }
